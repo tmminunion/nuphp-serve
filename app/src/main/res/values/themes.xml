@@ -2,8 +2,18 @@
     <style name="Theme.NuPHPServe" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">#00F2FE</item>
         <item name="colorPrimaryVariant">#4FACFE</item>
-        <item name="colorSecondary">#10B981</item>
-        <item name="android:statusBarColor">#090D16</item>
-        <item name="android:navigationBarColor">#090D16</item>
+        <item name="colorSecondary">#34D399</item>
+        <item name="android:statusBarColor">#05070F</item>
+        <item name="android:navigationBarColor">#05070F</item>
+        <item name="android:windowBackground">#05070F</item>
+    </style>
+
+    <style name="NuDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:colorBackground">#0D1428</item>
+        <item name="android:textColorPrimary">#E6EDF7</item>
+        <item name="android:textColorSecondary">#7C8BA8</item>
+        <item name="android:textColorAlertDialogListItem">#E6EDF7</item>
+        <item name="android:colorAccent">#00F2FE</item>
     </style>
 </resources>

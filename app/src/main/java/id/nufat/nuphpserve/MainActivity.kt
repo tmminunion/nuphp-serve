@@ -1,6 +1,8 @@
 package id.nufat.nuphpserve
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
@@ -8,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,11 +18,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,14 +41,22 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
 
+private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+private class NavItem(val box: LinearLayout, val icon: ImageView, val label: TextView)
+
 class MainActivity : AppCompatActivity() {
 
     private var activeTab = 0 // 0=Home, 1=Projects, 2=Code, 3=Settings
     private var pendingExportSlug: String? = null
 
-    private lateinit var topStatusPill: TextView
+    private lateinit var topStatusPill: LinearLayout
+    private lateinit var statusDot: View
+    private lateinit var statusLabel: TextView
     private lateinit var contentContainer: FrameLayout
-    private lateinit var navButtons: List<TextView>
+    private lateinit var navItems: List<NavItem>
+    private var pulse: ObjectAnimator? = null
 
     private var tvHomeProject: TextView? = null
     private var tvHomeUrl: TextView? = null
@@ -52,8 +69,8 @@ class MainActivity : AppCompatActivity() {
     private var codeListBox: LinearLayout? = null
     private var tvCliOutput: TextView? = null
 
-    private var btnSetAutoStart: Button? = null
-    private var btnSetWakeLock: Button? = null
+    private var swAutoStart: NeonToggle? = null
+    private var swWakeLock: NeonToggle? = null
     private var tvPhpInfo: TextView? = null
     private var tvLogs: TextView? = null
 
@@ -144,137 +161,204 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    override fun onDestroy() {
+        stopPulse()
+        super.onDestroy()
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun roundedBg(fillHex: String, strokeHex: String? = null, radiusDp: Int = 14): GradientDrawable =
-        GradientDrawable().apply {
-            setColor(Color.parseColor(fillHex))
-            cornerRadius = dp(radiusDp).toFloat()
-            if (strokeHex != null) setStroke(dp(1), Color.parseColor(strokeHex))
-        }
+    private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
 
+    // =========================================================================
+    // ROOT: top bar + content + floating nav
+    // =========================================================================
     private fun buildRootUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B1120"))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
-            )
+            background = GridBackground(resources.displayMetrics.density)
+            layoutParams = lp(MATCH, MATCH)
         }
 
-        // Clean Top Bar (Laragon-style minimal)
+        // ---- Top bar: logo mark + title + live status pill
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#0F172A"))
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setPadding(dp(18), dp(14), dp(18), dp(12))
         }
         topBar.addView(TextView(this).apply {
-            text = "NuPHP Serve"
+            text = "N"
+            gravity = Gravity.CENTER
             textSize = 18f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#F8FAFC"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            setTextColor(Color.parseColor("#02131A"))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, intArrayOf(Neon.CYAN, Neon.VIOLET)
+            ).apply { cornerRadius = dp(12).toFloat() }
+            layoutParams = lp(dp(40), dp(40)).apply { rightMargin = dp(12) }
         })
 
-        topStatusPill = TextView(this).apply {
-            text = "● STOPPED"
-            textSize = 11f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = roundedBg("#3F1418", "#991B1B", 20)
-            setTextColor(Color.parseColor("#FCA5A5"))
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = lp(0, WRAP, 1f)
+        }
+        titleCol.addView(TextView(this).apply {
+            text = SpannableString("NuPHP Serve").apply {
+                setSpan(ForegroundColorSpan(Neon.CYAN), 6, 11, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            textSize = 19f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            setTextColor(Neon.TEXT)
+        })
+        titleCol.addView(TextView(this).apply {
+            text = "PHP 8.3  ·  SQLITE  ·  WEBSOCKET"
+            textSize = 9f
+            typeface = Typeface.MONOSPACE
+            letterSpacing = 0.16f
+            setTextColor(Neon.MUTED)
+        })
+        topBar.addView(titleCol)
+
+        statusDot = View(this).apply {
+            background = Neon.oval(Neon.RED)
+            layoutParams = lp(dp(8), dp(8)).apply { rightMargin = dp(8) }
+        }
+        statusLabel = TextView(this).apply {
+            text = "STOPPED"
+            textSize = 10.5f
+            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            letterSpacing = 0.14f
+            setTextColor(Neon.RED)
+        }
+        topStatusPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Neon.ghost(this@MainActivity, Neon.RED, 20, 24, 120)
+            setPadding(dp(12), dp(7), dp(13), dp(7))
+            addView(statusDot)
+            addView(statusLabel)
         }
         topBar.addView(topStatusPill)
         root.addView(topBar)
 
-        root.addView(divider())
+        root.addView(View(this).apply {
+            background = Neon.hairline()
+            layoutParams = lp(MATCH, dp(1))
+        })
 
         contentContainer = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            layoutParams = lp(MATCH, 0, 1f)
         }
         root.addView(contentContainer)
 
-        root.addView(divider())
-
-        // Clean Bottom Nav (4 crisp menus)
-        val bottomBar = LinearLayout(this).apply {
+        // ---- Floating glass nav
+        val navWrap = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#0F172A"))
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = Neon.gradientBorder(
+                this@MainActivity, 24,
+                Neon.alpha(Neon.CYAN, 90), Neon.alpha(Neon.VIOLET, 60), Neon.SURFACE, 246
+            )
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            layoutParams = lp(MATCH, WRAP).apply { setMargins(dp(16), dp(6), dp(16), dp(10)) }
         }
-        val tabs = listOf("Home", "Projects", "Code", "Settings")
-        val icons = listOf("⚡", "📦", "💻", "⚙️")
-        navButtons = tabs.mapIndexed { idx, label ->
-            TextView(this).apply {
-                text = "${icons[idx]}\n$label"
+        val labels = listOf("Home", "Projects", "Code", "Settings")
+        val icons = listOf(
+            R.drawable.ic_nav_home, R.drawable.ic_nav_projects,
+            R.drawable.ic_nav_code, R.drawable.ic_nav_settings
+        )
+        navItems = labels.mapIndexed { idx, label ->
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                textSize = 11f
-                setPadding(dp(4), dp(6), dp(4), dp(6))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setPadding(dp(4), dp(9), dp(4), dp(8))
+                layoutParams = lp(0, WRAP, 1f)
                 setOnClickListener { selectTab(idx) }
-            }.also { bottomBar.addView(it) }
+            }
+            val icon = ImageView(this).apply {
+                setImageResource(icons[idx])
+                layoutParams = lp(dp(22), dp(22))
+            }
+            val tv = TextView(this).apply {
+                text = label.uppercase()
+                textSize = 9.5f
+                letterSpacing = 0.12f
+                gravity = Gravity.CENTER
+                typeface = Typeface.MONOSPACE
+                setPadding(0, dp(4), 0, 0)
+            }
+            box.addView(icon)
+            box.addView(tv)
+            navWrap.addView(box)
+            NavItem(box, icon, tv)
         }
-        root.addView(bottomBar)
+        root.addView(navWrap)
         return root
     }
 
     private fun selectTab(idx: Int) {
         activeTab = idx
-        navButtons.forEachIndexed { i, tv ->
-            if (i == idx) {
-                tv.setTextColor(Color.parseColor("#38BDF8"))
-                tv.setTypeface(null, Typeface.BOLD)
-                tv.background = roundedBg("#1E293B", null, 10)
-            } else {
-                tv.setTextColor(Color.parseColor("#64748B"))
-                tv.setTypeface(null, Typeface.NORMAL)
-                tv.background = null
-            }
+        navItems.forEachIndexed { i, n ->
+            val on = i == idx
+            val col = if (on) Neon.CYAN else Neon.DIM
+            n.icon.imageTintList = ColorStateList.valueOf(col)
+            n.label.setTextColor(col)
+            n.label.setTypeface(Typeface.MONOSPACE, if (on) Typeface.BOLD else Typeface.NORMAL)
+            n.box.background = if (on) {
+                Neon.gradientBorder(
+                    this, 18,
+                    Neon.alpha(Neon.CYAN, 170), Neon.alpha(Neon.VIOLET, 110),
+                    Color.parseColor("#0A2535"), 255
+                )
+            } else null
+        }
+        val page = when (idx) {
+            0 -> buildHomePage()
+            1 -> buildProjectsPage()
+            2 -> buildCodePage()
+            else -> buildSettingsPage()
         }
         contentContainer.removeAllViews()
-        contentContainer.addView(
-            when (idx) {
-                0 -> buildHomePage()
-                1 -> buildProjectsPage()
-                2 -> buildCodePage()
-                else -> buildSettingsPage()
-            }
-        )
+        contentContainer.addView(page)
+        page.alpha = 0f
+        page.translationY = dp(10).toFloat()
+        page.animate().alpha(1f).translationY(0f).setDuration(220).start()
         refreshAll()
     }
 
     // =========================================================================
-    // TAB 0: HOME (Clean Laragon / XAMPP Control Panel)
+    // TAB 0: HOME (control panel)
     // =========================================================================
     private fun buildHomePage(): View {
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = makePageColumn()
 
-        // Master Control Card
-        val ctrl = makeCard()
+        // Master control card
+        val ctrl = makeCard(active = true)
+        ctrl.addView(sectionTitle("Active project"))
         val headRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(12))
         }
         tvHomeProject = TextView(this).apply {
             text = "starter"
-            textSize = 16f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 24f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
             setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = lp(0, WRAP, 1f)
         }
         headRow.addView(tvHomeProject)
-        headRow.addView(makeSmallBtn("Switch", "#1E293B", "#38BDF8") { selectTab(1) })
+        headRow.addView(makeSmallBtn("Switch", Kind.SECONDARY) { selectTab(1) })
         ctrl.addView(headRow)
 
         tvHomeUrl = TextView(this).apply {
             text = "http://127.0.0.1:8080"
-            textSize = 12f
+            textSize = 12.5f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#38BDF8"))
-            setPadding(0, dp(4), 0, dp(14))
+            setTextColor(Neon.CYAN)
+            background = Neon.panel(this@MainActivity, 12)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(14) }
             setOnClickListener {
                 val url = "http://${NuHttpServerService.getLocalIpAddress()}:${ServerPrefs.getPort(this@MainActivity)}/"
                 copyText("Server URL", url)
@@ -282,7 +366,8 @@ class MainActivity : AppCompatActivity() {
         }
         ctrl.addView(tvHomeUrl)
 
-        btnMasterToggle = makeButton("▶  Start All", "#10B981", "#052E16").apply {
+        btnMasterToggle = makeButton("▶  Start All", Kind.PRIMARY).apply {
+            layoutParams = lp(MATCH, dp(54))
             setOnClickListener {
                 if (NuHttpServerService.isRunning) {
                     NuHttpServerService.stop(this@MainActivity)
@@ -293,29 +378,29 @@ class MainActivity : AppCompatActivity() {
             }
         }
         ctrl.addView(btnMasterToggle)
-        ctrl.addView(spaceV(10))
+        ctrl.addView(spaceV(12))
 
-        // 4 Compact Action Pills (Laragon-style: Web | Auth | DB | WS)
+        // 4 quick pills: Web | Auth | DB | WS
         val pillRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pillRow.addView(makePillBtn("🌐 Web") {
+        pillRow.addView(makePillBtn("WEB", Neon.CYAN) {
             openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/")
         })
         pillRow.addView(spaceH(8))
-        pillRow.addView(makePillBtn("🔐 Auth") {
+        pillRow.addView(makePillBtn("AUTH", Neon.VIOLET) {
             openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/login")
         })
         pillRow.addView(spaceH(8))
-        pillRow.addView(makePillBtn("🗄️ DB") {
+        pillRow.addView(makePillBtn("DB", Neon.GREEN) {
             openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/_admin/db")
         })
         pillRow.addView(spaceH(8))
-        pillRow.addView(makePillBtn("⚡ WS") {
+        pillRow.addView(makePillBtn("WS", Neon.AMBER) {
             openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/_admin/ws")
         })
         ctrl.addView(pillRow)
         col.addView(ctrl)
 
-        // XAMPP-style Modules Table
+        // Services
         val srvCard = makeCard()
         srvCard.addView(sectionTitle("Services"))
 
@@ -343,24 +428,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     // =========================================================================
-    // TAB 1: PROJECTS (Clean + New / Import / Export)
+    // TAB 1: PROJECTS
     // =========================================================================
     private fun buildProjectsPage(): View {
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = makePageColumn()
 
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.bottomMargin = dp(12)
-            layoutParams = lp
+            layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(18) }
         }
-        bar.addView(makeButton("+ New Project", "#10B981", "#052E16").apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        bar.addView(makeButton("+  New Project", Kind.PRIMARY).apply {
+            layoutParams = lp(0, dp(50), 1f)
             setOnClickListener { showCreateProjectDialog() }
         })
-        bar.addView(spaceH(8))
-        bar.addView(makeButton("Import ZIP", "#1E293B", "#38BDF8").apply {
+        bar.addView(spaceH(10))
+        bar.addView(makeButton("Import ZIP", Kind.SECONDARY).apply {
+            layoutParams = lp(WRAP, dp(50))
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -371,6 +455,7 @@ class MainActivity : AppCompatActivity() {
         })
         col.addView(bar)
 
+        col.addView(sectionTitle("Projects"))
         projectsListBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(projectsListBox)
 
@@ -383,52 +468,88 @@ class MainActivity : AppCompatActivity() {
         box.removeAllViews()
         val active = ServerPrefs.getActiveProject(this)
         val projects = ProjectManager.listProjects(this)
+        val running = NuHttpServerService.isRunning
+        val port = ServerPrefs.getPort(this)
 
         for (dir in projects) {
             val isAct = dir.name == active
-            val card = makeCard().apply {
-                background = roundedBg("#111C33", if (isAct) "#38BDF8" else "#1E293B", 12)
+            val fw = ProjectManager.detectFramework(dir).toString()
+
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = Neon.card(this@MainActivity, isAct)
+                layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(12) }
             }
+
+            // Accent strip (neon when active)
+            card.addView(View(this).apply {
+                background = if (isAct) {
+                    GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Neon.CYAN, Neon.VIOLET)
+                    ).apply { cornerRadius = dp(2).toFloat() }
+                } else {
+                    GradientDrawable().apply {
+                        setColor(Neon.alpha(Neon.BLUE, 60))
+                        cornerRadius = dp(2).toFloat()
+                    }
+                }
+                layoutParams = lp(dp(3), MATCH).apply { setMargins(dp(12), dp(14), 0, dp(14)) }
+            })
+
+            val body = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                layoutParams = lp(0, WRAP, 1f)
+            }
+
             val top = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, 0, dp(10))
             }
-            val fw = ProjectManager.detectFramework(dir)
             top.addView(TextView(this).apply {
-                text = "${dir.name}  ·  $fw"
-                textSize = 14f
-                setTypeface(null, Typeface.BOLD)
+                text = dir.name
+                textSize = 16f
+                setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
                 setTextColor(Color.WHITE)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setSingleLine(true)
+                ellipsize = TextUtils.TruncateAt.END
             })
+            top.addView(makeChip(fw, frameworkColor(fw)).apply {
+                (layoutParams as? LinearLayout.LayoutParams)?.leftMargin = dp(8)
+            })
+            top.addView(View(this).apply { layoutParams = lp(0, 1, 1f) })
             if (isAct) {
-                top.addView(TextView(this).apply {
-                    text = "ACTIVE"
-                    textSize = 10f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(Color.parseColor("#38BDF8"))
-                    background = roundedBg("#0B1120", "#0284C7", 8)
-                    setPadding(dp(8), dp(3), dp(8), dp(3))
-                })
+                top.addView(makeChip("● ACTIVE", Neon.GREEN))
             }
-            card.addView(top)
+            body.addView(top)
+
+            body.addView(TextView(this).apply {
+                text = when {
+                    isAct && running -> "serving on :$port"
+                    isAct -> "selected · server stopped"
+                    else -> "idle"
+                }
+                textSize = 10.5f
+                typeface = Typeface.MONOSPACE
+                setTextColor(if (isAct && running) Neon.GREEN else Neon.MUTED)
+                setPadding(0, dp(5), 0, dp(12))
+            })
 
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             if (!isAct) {
-                row.addView(makeSmallBtn("Use", "#10B981", "#052E16") {
+                row.addView(makeSmallBtn("Use", Kind.SUCCESS) {
                     ServerPrefs.setActiveProject(this, dir.name)
                     refreshAll()
                 })
-                row.addView(spaceH(6))
+                row.addView(spaceH(8))
             }
-            row.addView(makeSmallBtn("Open", "#0284C7", "#FFFFFF") {
+            row.addView(makeSmallBtn("Open", Kind.SECONDARY) {
                 ServerPrefs.setActiveProject(this, dir.name)
                 if (!NuHttpServerService.isRunning) NuHttpServerService.start(this)
                 openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/")
             })
-            row.addView(spaceH(6))
-            row.addView(makeSmallBtn("Export", "#334155", "#E2E8F0") {
+            row.addView(spaceH(8))
+            row.addView(makeSmallBtn("Export", Kind.NEUTRAL) {
                 pendingExportSlug = dir.name
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -438,15 +559,26 @@ class MainActivity : AppCompatActivity() {
                 exportZipLauncher.launch(intent)
             })
             if (projects.size > 1) {
-                row.addView(spaceH(6))
-                row.addView(makeSmallBtn("Delete", "#7F1D1D", "#FCA5A5") {
-                    ProjectManager.deleteProject(this, dir.name)
-                    refreshAll()
-                })
+                row.addView(spaceH(8))
+                row.addView(makeSmallBtn("Delete", Kind.DANGER) { confirmDelete(dir.name) })
             }
-            card.addView(row)
+            body.addView(row)
+
+            card.addView(body)
             box.addView(card)
         }
+    }
+
+    private fun confirmDelete(slug: String) {
+        AlertDialog.Builder(this, R.style.NuDialog)
+            .setTitle("Delete project?")
+            .setMessage("\"$slug\" akan dihapus permanen dari perangkat.")
+            .setPositiveButton("Delete") { _, _ ->
+                ProjectManager.deleteProject(this, slug)
+                refreshAll()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showCreateProjectDialog() {
@@ -455,7 +587,7 @@ class MainActivity : AppCompatActivity() {
             "Native PHP (Offline · Blank + SQLite)",
             "WordPress + SQLite (Online 1-Klik)"
         )
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.NuDialog)
             .setTitle("New Project")
             .setItems(options) { _, which ->
                 val defaultName = when (which) {
@@ -466,12 +598,13 @@ class MainActivity : AppCompatActivity() {
                 val et = EditText(this).apply {
                     hint = "project-name"
                     setText(defaultName)
+                    styleInput(this)
                 }
                 val wrap = LinearLayout(this).apply {
                     setPadding(dp(18), dp(12), dp(18), dp(4))
-                    addView(et, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                    addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
                 }
-                AlertDialog.Builder(this)
+                AlertDialog.Builder(this, R.style.NuDialog)
                     .setTitle(options[which])
                     .setView(wrap)
                     .setPositiveButton("Create") { _, _ ->
@@ -502,24 +635,26 @@ class MainActivity : AppCompatActivity() {
     // TAB 2: CODE & CLI
     // =========================================================================
     private fun buildCodePage(): View {
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = makePageColumn()
 
         val cliCard = makeCard()
         cliCard.addView(sectionTitle("CLI · php nu"))
-        val cmdRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val cmdRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val etCmd = EditText(this).apply {
             hint = "nu"
             setText("nu")
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#64748B"))
-            background = roundedBg("#0B1120", "#334155", 10)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setSingleLine(true)
+            styleInput(this)
+            layoutParams = lp(0, WRAP, 1f)
         }
         cmdRow.addView(etCmd)
-        cmdRow.addView(spaceH(8))
-        cmdRow.addView(makeButton("Run", "#38BDF8", "#0B1120").apply {
+        cmdRow.addView(spaceH(10))
+        cmdRow.addView(makeButton("Run", Kind.PRIMARY).apply {
+            layoutParams = lp(WRAP, dp(46))
             setOnClickListener {
                 val cmd = etCmd.text.toString().trim()
                 tvCliOutput?.text = "$ php $cmd ..."
@@ -530,15 +665,15 @@ class MainActivity : AppCompatActivity() {
             }
         })
         cliCard.addView(cmdRow)
-        cliCard.addView(spaceV(8))
+        cliCard.addView(spaceV(10))
 
         tvCliOutput = TextView(this).apply {
             text = "$ php nu"
-            textSize = 11f
+            textSize = 11.5f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#CBD5E1"))
-            background = roundedBg("#0B1120", "#1E293B", 10)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setTextColor(Color.parseColor("#9BE7EF"))
+            background = Neon.panel(this@MainActivity, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         cliCard.addView(tvCliOutput)
         col.addView(cliCard)
@@ -546,8 +681,11 @@ class MainActivity : AppCompatActivity() {
         val filesCard = makeCard()
         filesCard.addView(sectionTitle("Files · ${ServerPrefs.getActiveProject(this)}"))
         codeListBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        filesCard.addView(makeButton("Buka Editor", "#38BDF8", "#0B1120").apply { setOnClickListener { openEditor(null) } })
-        filesCard.addView(spaceV(8))
+        filesCard.addView(makeButton("Buka Editor", Kind.PRIMARY).apply {
+            layoutParams = lp(MATCH, dp(50))
+            setOnClickListener { openEditor(null) }
+        })
+        filesCard.addView(spaceV(12))
         filesCard.addView(codeListBox)
         col.addView(filesCard)
 
@@ -562,23 +700,29 @@ class MainActivity : AppCompatActivity() {
         val base = projDir.canonicalPath
         for (file in ProjectManager.listEditableFiles(projDir)) {
             val rel = file.canonicalPath.removePrefix(base).trimStart(File.separatorChar)
+            val ext = file.extension.lowercase()
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = roundedBg("#0B1120", "#1E293B", 10)
+                background = Neon.panel(this@MainActivity, 12)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                lp.bottomMargin = dp(6)
-                layoutParams = lp
+                layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(8) }
             }
+            row.addView(makeChip(if (ext.isEmpty()) "FILE" else ext.take(4), extColor(ext)).apply {
+                minWidth = dp(46)
+                gravity = Gravity.CENTER
+                (layoutParams as? LinearLayout.LayoutParams)?.rightMargin = dp(10)
+            })
             row.addView(TextView(this).apply {
                 text = rel
                 textSize = 12f
                 typeface = Typeface.MONOSPACE
-                setTextColor(Color.parseColor("#E2E8F0"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setTextColor(Neon.TEXT)
+                setSingleLine(true)
+                ellipsize = TextUtils.TruncateAt.MIDDLE
+                layoutParams = lp(0, WRAP, 1f)
             })
-            row.addView(makeSmallBtn("Edit", "#1E293B", "#38BDF8") { openEditor(rel) })
+            row.addView(makeSmallBtn("Edit", Kind.SECONDARY) { openEditor(rel) })
             box.addView(row)
         }
     }
@@ -591,23 +735,27 @@ class MainActivity : AppCompatActivity() {
     // TAB 3: SETTINGS
     // =========================================================================
     private fun buildSettingsPage(): View {
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = makePageColumn()
 
         val cfg = makeCard()
         cfg.addView(sectionTitle("Server"))
-        val portRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val portRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(14) }
+        }
         val etPort = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setText(ServerPrefs.getPort(this@MainActivity).toString())
-            setTextColor(Color.WHITE)
-            background = roundedBg("#0B1120", "#334155", 10)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setSingleLine(true)
+            styleInput(this)
+            layoutParams = lp(0, WRAP, 1f)
         }
         portRow.addView(etPort)
-        portRow.addView(spaceH(8))
-        portRow.addView(makeButton("Set Port", "#0284C7", "#FFFFFF").apply {
+        portRow.addView(spaceH(10))
+        portRow.addView(makeButton("Apply Port", Kind.SECONDARY).apply {
+            layoutParams = lp(WRAP, dp(46))
             setOnClickListener {
                 val p = etPort.text.toString().toIntOrNull() ?: 8080
                 ServerPrefs.setPort(this@MainActivity, p)
@@ -619,38 +767,37 @@ class MainActivity : AppCompatActivity() {
             }
         })
         cfg.addView(portRow)
-        cfg.addView(spaceV(8))
 
-        btnSetAutoStart = makeButton("Auto-Start Boot: OFF", "#1E293B", "#E2E8F0").apply {
-            setOnClickListener {
-                ServerPrefs.setAutoStartEnabled(this@MainActivity, !ServerPrefs.isAutoStartEnabled(this@MainActivity))
-                refreshAll()
-            }
+        val autoRow = makeToggleRow("Auto-Start on Boot", "Jalankan server otomatis setelah HP menyala") { on ->
+            ServerPrefs.setAutoStartEnabled(this, on)
+            refreshAll()
         }
-        cfg.addView(btnSetAutoStart)
-        cfg.addView(spaceV(8))
+        swAutoStart = autoRow.second
+        cfg.addView(autoRow.first)
 
-        btnSetWakeLock = makeButton("WakeLock: ON", "#1E293B", "#4ADE80").apply {
-            setOnClickListener {
-                ServerPrefs.setWakeLockEnabled(this@MainActivity, !ServerPrefs.isWakeLockEnabled(this@MainActivity))
-                if (NuHttpServerService.isRunning) NuHttpServerService.start(this@MainActivity)
-                refreshAll()
-            }
+        val wakeRow = makeToggleRow("WakeLock", "Tahan CPU & Wi-Fi tetap aktif saat layar mati") { on ->
+            ServerPrefs.setWakeLockEnabled(this, on)
+            if (NuHttpServerService.isRunning) NuHttpServerService.start(this)
+            refreshAll()
         }
-        cfg.addView(btnSetWakeLock)
+        swWakeLock = wakeRow.second
+        cfg.addView(wakeRow.first)
         col.addView(cfg)
 
         val phpCard = makeCard()
         phpCard.addView(sectionTitle("PHP Runtime"))
         tvPhpInfo = TextView(this).apply {
             text = "Tap Check to inspect PHP 8.3"
-            textSize = 11f
+            textSize = 11.5f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#94A3B8"))
-            setPadding(0, 0, 0, dp(8))
+            setTextColor(Neon.MUTED)
+            background = Neon.panel(this@MainActivity, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(12) }
         }
         phpCard.addView(tvPhpInfo)
-        phpCard.addView(makeButton("Check PHP", "#1E293B", "#38BDF8").apply {
+        phpCard.addView(makeButton("Check PHP", Kind.SECONDARY).apply {
+            layoutParams = lp(MATCH, dp(48))
             setOnClickListener {
                 tvPhpInfo?.text = "Checking..."
                 Thread {
@@ -664,16 +811,16 @@ class MainActivity : AppCompatActivity() {
 
         val logCard = makeCard()
         val lh = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        lh.addView(sectionTitle("Logs").apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
-        lh.addView(makeSmallBtn("Clear", "#1E293B", "#94A3B8") { ServerLog.clear() })
+        lh.addView(sectionTitle("Logs").apply { layoutParams = lp(0, WRAP, 1f) })
+        lh.addView(makeSmallBtn("Clear", Kind.NEUTRAL) { ServerLog.clear() })
         logCard.addView(lh)
         tvLogs = TextView(this).apply {
             text = ServerLog.snapshot().ifEmpty { "No logs yet." }
             textSize = 11f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#CBD5E1"))
-            background = roundedBg("#0B1120", "#1E293B", 10)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setTextColor(Color.parseColor("#9BE7EF"))
+            background = Neon.panel(this@MainActivity, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         logCard.addView(tvLogs)
         col.addView(logCard)
@@ -683,7 +830,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // =========================================================================
-    // REFRESH & COMPACT UI HELPERS
+    // REFRESH
     // =========================================================================
     private fun refreshAll() {
         refreshHeaderAndStats()
@@ -691,10 +838,8 @@ class MainActivity : AppCompatActivity() {
             1 -> refreshProjectsList()
             2 -> refreshCodeFiles()
             3 -> {
-                val auto = ServerPrefs.isAutoStartEnabled(this)
-                btnSetAutoStart?.text = if (auto) "Auto-Start Boot: ON" else "Auto-Start Boot: OFF"
-                val wake = ServerPrefs.isWakeLockEnabled(this)
-                btnSetWakeLock?.text = if (wake) "WakeLock: ON" else "WakeLock: OFF"
+                swAutoStart?.setChecked(ServerPrefs.isAutoStartEnabled(this))
+                swWakeLock?.setChecked(ServerPrefs.isWakeLockEnabled(this))
                 tvLogs?.text = ServerLog.snapshot().ifEmpty { "No logs yet." }
             }
         }
@@ -706,112 +851,239 @@ class MainActivity : AppCompatActivity() {
         val ip = NuHttpServerService.getLocalIpAddress()
         val proj = ServerPrefs.getActiveProject(this)
 
-        topStatusPill.text = if (on) "● RUNNING" else "● STOPPED"
-        topStatusPill.background = roundedBg(if (on) "#052E16" else "#3F1418", if (on) "#166534" else "#991B1B", 20)
-        topStatusPill.setTextColor(Color.parseColor(if (on) "#4ADE80" else "#FCA5A5"))
+        val c = if (on) Neon.GREEN else Neon.RED
+        statusLabel.text = if (on) "RUNNING" else "STOPPED"
+        statusLabel.setTextColor(c)
+        statusDot.background = Neon.oval(c)
+        topStatusPill.background = Neon.ghost(this, c, 20, 24, 120)
+        if (on) startPulse() else stopPulse()
 
         tvHomeProject?.text = proj
         tvHomeUrl?.text = "http://$ip:$port  (tap to copy)"
-        btnMasterToggle?.apply {
-            text = if (on) "■  Stop Server" else "▶  Start All"
-            background = roundedBg(if (on) "#EF4444" else "#10B981", null, 12)
-            setTextColor(Color.parseColor(if (on) "#FFFFFF" else "#052E16"))
+        btnMasterToggle?.let {
+            it.text = if (on) "■  Stop Server" else "▶  Start All"
+            styleKind(it, if (on) Kind.STOP else Kind.PRIMARY, 14)
         }
 
-        tvSrvHttpBadge?.apply {
-            text = if (on) ":$port" else "OFF"
-            setTextColor(Color.parseColor(if (on) "#4ADE80" else "#64748B"))
-        }
-        tvSrvDbBadge?.apply {
-            text = "READY"
-            setTextColor(Color.parseColor("#4ADE80"))
-        }
-        tvSrvWsBadge?.apply {
-            text = if (on) "${WebSocketHub.clientCount()} conn" else "OFF"
-            setTextColor(Color.parseColor(if (on) "#38BDF8" else "#64748B"))
+        tvSrvHttpBadge?.let { setBadge(it, if (on) ":$port" else "OFF", if (on) Neon.GREEN else Neon.DIM) }
+        tvSrvDbBadge?.let { setBadge(it, "READY", Neon.GREEN) }
+        tvSrvWsBadge?.let {
+            setBadge(it, if (on) "${WebSocketHub.clientCount()} conn" else "OFF", if (on) Neon.CYAN else Neon.DIM)
         }
     }
 
-    private fun divider() = View(this).apply {
-        setBackgroundColor(Color.parseColor("#1E293B"))
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+    private fun startPulse() {
+        if (pulse?.isRunning == true) return
+        pulse = ObjectAnimator.ofFloat(statusDot, "alpha", 1f, 0.2f).apply {
+            duration = 900
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            start()
+        }
     }
 
+    private fun stopPulse() {
+        pulse?.cancel()
+        pulse = null
+        if (::statusDot.isInitialized) statusDot.alpha = 1f
+    }
+
+    // =========================================================================
+    // UI HELPERS (neon theme)
+    // =========================================================================
     private fun makePageColumn() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(18))
+        setPadding(dp(16), dp(16), dp(16), dp(20))
     }
 
-    private fun makeCard() = LinearLayout(this).apply {
+    private fun makeCard(active: Boolean = false) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundedBg("#111C33", "#1E293B", 14)
-        setPadding(dp(14), dp(14), dp(14), dp(14))
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.bottomMargin = dp(12)
-        layoutParams = lp
+        background = Neon.card(this@MainActivity, active)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+        layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(14) }
     }
 
-    private fun sectionTitle(text: String) = TextView(this).apply {
-        this.text = text
+    private fun sectionTitle(title: String): TextView {
+        val full = "// ${title.uppercase()}"
+        return TextView(this).apply {
+            text = SpannableString(full).apply {
+                setSpan(ForegroundColorSpan(Neon.CYAN), 0, 2, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            textSize = 11f
+            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            letterSpacing = 0.14f
+            setTextColor(Neon.MUTED)
+            setPadding(0, 0, 0, dp(12))
+        }
+    }
+
+    private fun styleKind(v: TextView, kind: Kind, radiusDp: Int) {
+        val l = v.paddingLeft
+        val t = v.paddingTop
+        val r = v.paddingRight
+        val b = v.paddingBottom
+        val (bg, fg) = Neon.button(this, kind, radiusDp)
+        v.background = bg
+        v.setTextColor(fg)
+        v.setPadding(l, t, r, b)
+    }
+
+    private fun makeButton(label: String, kind: Kind): Button = Button(this).apply {
+        text = label
+        isAllCaps = false
+        textSize = 13.5f
+        setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        letterSpacing = 0.03f
+        stateListAnimator = null
+        minHeight = 0
+        minimumHeight = 0
+        minWidth = 0
+        minimumWidth = 0
+        setPadding(dp(18), dp(12), dp(18), dp(12))
+        styleKind(this, kind, 14)
+    }
+
+    private fun makeSmallBtn(label: String, kind: Kind, onClick: () -> Unit) = TextView(this).apply {
+        text = label
         textSize = 12f
-        setTypeface(null, Typeface.BOLD)
-        setTextColor(Color.parseColor("#94A3B8"))
-        setPadding(0, 0, 0, dp(10))
+        setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        gravity = Gravity.CENTER
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+        styleKind(this, kind, 10)
+        setOnClickListener { onClick() }
     }
 
-    private fun makePillBtn(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+    private fun makePillBtn(label: String, accent: Int, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         gravity = Gravity.CENTER
-        textSize = 12f
-        setTypeface(null, Typeface.BOLD)
-        setTextColor(Color.parseColor("#E2E8F0"))
-        background = roundedBg("#1E293B", "#334155", 10)
-        setPadding(dp(6), dp(10), dp(6), dp(10))
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        textSize = 11.5f
+        setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+        letterSpacing = 0.12f
+        setTextColor(accent)
+        background = Neon.ripple(
+            this@MainActivity,
+            Neon.ghost(this@MainActivity, accent, 12, 22, 96),
+            12, Neon.alpha(accent, 70)
+        )
+        setPadding(dp(6), dp(12), dp(6), dp(12))
+        layoutParams = lp(0, WRAP, 1f)
         setOnClickListener { onClick() }
+    }
+
+    private fun makeChip(label: String, color: Int): TextView = TextView(this).apply {
+        text = label.uppercase()
+        textSize = 9.5f
+        setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+        letterSpacing = 0.1f
+        setTextColor(color)
+        background = Neon.ghost(this@MainActivity, color, 20, 28, 110)
+        setPadding(dp(9), dp(3), dp(9), dp(3))
+        layoutParams = lp(WRAP, WRAP)
+    }
+
+    private fun setBadge(tv: TextView, label: String, color: Int) {
+        tv.text = label
+        tv.setTextColor(color)
+        tv.background = Neon.ghost(this, color, 20, 24, 90)
+        tv.setPadding(dp(9), dp(3), dp(9), dp(3))
+    }
+
+    private fun styleInput(et: EditText) {
+        et.setTextColor(Neon.TEXT)
+        et.setHintTextColor(Neon.DIM)
+        et.typeface = Typeface.MONOSPACE
+        et.textSize = 13.5f
+        et.background = Neon.ghost(this, Neon.CYAN, 12, 10, 90)
+        et.setPadding(dp(14), dp(11), dp(14), dp(11))
+    }
+
+    private fun frameworkColor(fw: String): Int {
+        val s = fw.lowercase()
+        return when {
+            "wordpress" in s -> Neon.BLUE
+            "nuphp" in s -> Neon.CYAN
+            "laravel" in s -> Neon.RED
+            "codeigniter" in s -> Neon.AMBER
+            "native" in s -> Neon.VIOLET
+            else -> Neon.MUTED
+        }
+    }
+
+    private fun extColor(ext: String): Int = when (ext) {
+        "php" -> Neon.VIOLET
+        "js", "mjs", "ts" -> Neon.AMBER
+        "json" -> Neon.GREEN
+        "html", "htm" -> Neon.RED
+        "css", "scss" -> Neon.BLUE
+        "env", "ini", "yml", "yaml" -> Neon.AMBER
+        else -> Neon.MUTED
     }
 
     private fun makeServiceRow(name: String, sub: String, actionLabel: String, onAction: () -> Unit): Pair<LinearLayout, TextView> {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundedBg("#0B1120", "#1E293B", 10)
-            setPadding(dp(12), dp(10), dp(10), dp(10))
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.bottomMargin = dp(8)
-            layoutParams = lp
+            background = Neon.panel(this@MainActivity, 12)
+            setPadding(dp(14), dp(11), dp(11), dp(11))
+            layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(8) }
         }
         val left = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = lp(0, WRAP, 1f)
         }
         left.addView(TextView(this).apply {
-            text = name; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
+            text = name
+            textSize = 13.5f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            setTextColor(Neon.TEXT)
         })
         left.addView(TextView(this).apply {
-            text = sub; textSize = 11f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#64748B"))
+            text = sub
+            textSize = 10.5f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Neon.MUTED)
         })
         row.addView(left)
 
         val badge = TextView(this).apply {
-            text = "OFF"; textSize = 11f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#64748B")); setPadding(dp(8), 0, dp(10), 0)
+            textSize = 10f
+            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            letterSpacing = 0.08f
+            layoutParams = lp(WRAP, WRAP).apply { rightMargin = dp(10) }
         }
+        setBadge(badge, "OFF", Neon.DIM)
         row.addView(badge)
-        row.addView(makeSmallBtn(actionLabel, "#1E293B", "#38BDF8", onAction))
+        row.addView(makeSmallBtn(actionLabel, Kind.SECONDARY, onAction))
         return row to badge
     }
 
-    private fun makeButton(label: String, bgHex: String, textHex: String) = Button(this).apply {
-        text = label; isAllCaps = false; textSize = 13f; setTypeface(null, Typeface.BOLD)
-        setTextColor(Color.parseColor(textHex)); background = roundedBg(bgHex, null, 10)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-    }
-
-    private fun makeSmallBtn(label: String, bgHex: String, textHex: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label; textSize = 11f; setTypeface(null, Typeface.BOLD)
-        setTextColor(Color.parseColor(textHex)); background = roundedBg(bgHex, null, 8)
-        setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { onClick() }
+    private fun makeToggleRow(title: String, sub: String, onChange: (Boolean) -> Unit): Pair<LinearLayout, NeonToggle> {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Neon.panel(this@MainActivity, 12)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(8) }
+        }
+        val left = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(12) }
+        }
+        left.addView(TextView(this).apply {
+            text = title
+            textSize = 13.5f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            setTextColor(Neon.TEXT)
+        })
+        left.addView(TextView(this).apply {
+            text = sub
+            textSize = 11f
+            setTextColor(Neon.MUTED)
+        })
+        row.addView(left)
+        val toggle = NeonToggle(this).apply { this.onChange = onChange }
+        row.addView(toggle)
+        return row to toggle
     }
 
     private fun spaceH(w: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(w), 1) }
