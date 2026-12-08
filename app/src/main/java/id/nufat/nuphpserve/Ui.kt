@@ -154,16 +154,24 @@ object Neon {
         return ripple(ctx, content, 20, alpha(CYAN, 70))
     }
 
-    /** Tombol aksi pada baris Services (Open, Admin, Test) dengan 3D emboss. */
+    /** Tombol aksi pada baris Services (Open, Admin, Test) — model kapsul 3D glowing. */
     fun serviceAction(ctx: Context, accent: Int): Drawable {
         val fillTop = if (accent == VIOLET) alpha(Color.parseColor("#321D70"), 240) else alpha(Color.parseColor("#133A7D"), 240)
         val fillBot = if (accent == VIOLET) alpha(Color.parseColor("#140B34"), 248) else alpha(Color.parseColor("#071533"), 248)
-        val content = ChamferDrawable(
-            ctx, 8f, true, alpha(accent, 230), alpha(accent, 145),
-            fillTop, fillBot, glow = accent, glowAlpha = 72, strokeDp = 1.2f,
-            emboss = true, glassSheen = true
-        )
-        return ripple(ctx, content, 10, alpha(accent, 80), 8f)
+        val content = PillGlowDrawable(ctx, accent, fillTop, fillBot, glowAlpha = 82)
+        return ripple(ctx, content, 999, alpha(accent, 80))
+    }
+
+    /** Quick pill Home (Web, Auth, DB, WS) — model kapsul 3D glowing sesuai warna aksen. */
+    fun quickPill(ctx: Context, accent: Int): Drawable {
+        val (fillTop, fillBot) = when (accent) {
+            AMBER -> alpha(Color.parseColor("#3D2B0D"), 238) to alpha(Color.parseColor("#1B1206"), 248)
+            VIOLET -> alpha(Color.parseColor("#2B175E"), 238) to alpha(Color.parseColor("#110A2B"), 248)
+            GREEN -> alpha(Color.parseColor("#0C3D2D"), 238) to alpha(Color.parseColor("#051C16"), 248)
+            else -> alpha(Color.parseColor("#0D3366"), 238) to alpha(Color.parseColor("#061630"), 248)
+        }
+        val content = PillGlowDrawable(ctx, accent, fillTop, fillBot, glowAlpha = 76)
+        return ripple(ctx, content, 999, alpha(accent, 75))
     }
 
     fun ripple(ctx: Context, content: Drawable, radiusDp: Int, color: Int, cutDp: Float = 0f): Drawable {

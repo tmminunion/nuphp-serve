@@ -1057,11 +1057,7 @@ class MainActivity : AppCompatActivity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = Neon.ripple(
-                this@MainActivity,
-                Neon.chamferGhost(this@MainActivity, accent, 9f, true, 26, 175, 52),
-                12, Neon.alpha(accent, 70), 9f
-            )
+            background = Neon.quickPill(this@MainActivity, accent)
             setPadding(dp(4), dp(11), dp(4), dp(11))
             layoutParams = lp(0, WRAP, 1f)
             addView(ImageView(this@MainActivity).apply {
@@ -1073,6 +1069,7 @@ class MainActivity : AppCompatActivity() {
                 textSize = 13f
                 setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
                 setTextColor(if (accent == Neon.AMBER) Color.parseColor("#FFE8B0") else Color.WHITE)
+                setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Neon.alpha(Color.BLACK, 160))
             })
             setOnClickListener { onClick() }
         }
