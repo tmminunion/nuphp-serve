@@ -1,6 +1,8 @@
 package id.nufat.nuphpserve
 
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.os.Bundle
 import android.webkit.JavascriptInterface
@@ -9,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -96,13 +99,75 @@ class EditorActivity : AppCompatActivity() {
 
         @JavascriptInterface fun create(rel: String) = attempt {
             val f = resolve(rel)
-            f.parentFile?.mkdirs()
-            require(f.createNewFile()) { "File sudah ada" }
+            if (rel.endsWith("/")) require(f.mkdirs()) { "Folder sudah ada / gagal" }
+            else {
+                f.parentFile?.mkdirs()
+                require(f.createNewFile()) { "File sudah ada" }
+            }
         }
 
         @JavascriptInterface fun remove(rel: String) = attempt {
             val f = resolve(rel)
-            require(f.isFile && f.delete()) { "Gagal menghapus" }
+            require(f != root && f.deleteRecursively()) { "Gagal menghapus" }
+        }
+
+        @JavascriptInterface fun rename(from: String, to: String) = attempt {
+            val src = resolve(from)
+            val dst = resolve(to)
+            require(src != root && !dst.exists()) { "Tujuan sudah ada" }
+            dst.parentFile?.mkdirs()
+            require(src.renameTo(dst)) { "Gagal rename" }
+        }
+
+        @JavascriptInterface fun search(query: String) {
+            Thread {
+                val hits = JSONArray()
+                try {
+                    val skip = setOf("vendor", "node_modules", ".git")
+                    for (f in root.walkTopDown().onEnter { it.name !in skip }) {
+                        if (hits.length() >= 200) break
+                        if (!f.isFile || f.length() > 512_000 || !f.canonicalPath.startsWith(root.path + File.separator)) continue
+                        val text = f.readText()
+                        if (text.contains('\u0000')) continue
+                        for ((i, line) in text.lineSequence().withIndex()) {
+                            if (hits.length() >= 200) break
+                            if (line.contains(query, ignoreCase = true)) hits.put(
+                                JSONObject().put("path", f.relativeTo(root).path).put("line", i + 1).put("text", line.trim().take(120))
+                            )
+                        }
+                    }
+                } catch (t: Throwable) {
+                    ServerLog.add("Cari gagal: ${t.message}")
+                }
+                js("onSearch($hits)")
+            }.start()
+        }
+
+        @JavascriptInterface fun cli(command: String) {
+            Thread {
+                val out = try {
+                    PhpRuntime.runCli(this@EditorActivity, root, command.trim().removePrefix("php "))
+                } catch (t: Throwable) {
+                    "Error: ${t.message}"
+                }
+                js("onCli(${JSONObject.quote(out)})")
+            }.start()
+        }
+
+        @JavascriptInterface fun run() {
+            runOnUiThread {
+                if (!NuHttpServerService.isRunning) NuHttpServerService.start(this@EditorActivity)
+                web.postDelayed({
+                    try {
+                        val url = "http://127.0.0.1:${ServerPrefs.getPort(this@EditorActivity)}/"
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (t: Throwable) {
+                        Toast.makeText(this@EditorActivity, "Error: ${t.message}", Toast.LENGTH_SHORT).show()
+                    }
+                }, 600)
+            }
         }
     }
+
+    private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
 }

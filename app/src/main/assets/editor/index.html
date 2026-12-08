@@ -9,9 +9,12 @@ button{background:none;border:0;color:#E2E8F0;padding:10px 12px;white-space:nowr
 #tree{position:absolute;inset:0 20% 0 0;overflow:auto;background:#111827;z-index:20;display:none}
 #tree div{padding:10px;border-bottom:1px solid #1E293B}
 </style>
-<div class="bar"><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bD">Hapus</button></div>
+<div class="bar"><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bR">▶ Run</button></div>
 <div class="bar" id="tabs"></div>
 <div id="main"><div id="ed"></div><div id="tree"></div></div>
+<div id="term" style="display:none;flex:none;height:35%;flex-direction:column;border-top:1px solid #334155">
+<pre id="out" style="flex:1;overflow:auto;margin:0;padding:8px;white-space:pre-wrap">Perintah PHP project, contoh: nu, artisan list, spark routes</pre>
+<div class="bar"><span style="padding:10px">$ php</span><input id="cmd" value="nu" autocapitalize="off" autocomplete="off" style="flex:1;background:#0B1120;color:#E2E8F0;border:0"><button id="bX">Jalankan</button></div></div>
 <div class="bar" id="keys"></div>
 <script src="ace.js"></script><script src="ext-language_tools.js"></script><script src="ext-modelist.js"></script>
 <script>
@@ -29,16 +32,30 @@ function openFile(p){let t=tabs.find(x=>x.path===p);if(!t){const r=JSON.parse(An
  const s=ace.createEditSession(r.text,modes.getModeForPath(p).mode);s.setUseWorker(false);t={path:p,s:s,dirty:false};
  s.on('change',()=>{if(!t.dirty){t.dirty=true;draw()}});tabs.push(t)}$('tree').style.display='none';show(t)}
 function save(){if(!cur)return;const e=Android.write(cur.path,cur.s.getValue());if(e)return alert(e);cur.dirty=false;draw()}
-function list(d){dir=d;const box=$('tree');box.textContent='';const row=(n,f)=>{const x=document.createElement('div');x.textContent=n;x.onclick=f;box.appendChild(x)};
+function list(d){dir=d;const box=$('tree');box.textContent='';const row=(n,f)=>{const x=document.createElement('div');x.textContent=n;x.onclick=f;box.appendChild(x);return x};
  if(d)row('⬅ ..',()=>list(d.split('/').slice(0,-1).join('/')));
- JSON.parse(Android.list(d)).forEach(f=>{const p=d?d+'/'+f.name:f.name;row((f.dir?'📁 ':'📄 ')+f.name,()=>f.dir?list(p):openFile(p))})}
+ JSON.parse(Android.list(d)).forEach(f=>{const p=d?d+'/'+f.name:f.name;row((f.dir?'📁 ':'📄 ')+f.name,()=>f.dir?list(p):openFile(p)).oncontextmenu=e=>{e.preventDefault();manage(p)}})}
 function hasDirty(){return tabs.some(t=>t.dirty)}
 $('bF').onclick=()=>{const b=$('tree');if(b.style.display==='block')b.style.display='none';else{list(dir);b.style.display='block'}};
 $('bS').onclick=save;
-$('bN').onclick=()=>{const n=prompt('Nama file baru (relatif ke root project)',dir?dir+'/':'');if(!n)return;const e=Android.create(n);if(e)return alert(e);openFile(n)};
+$('bN').onclick=()=>{const n=prompt('File baru (akhiri dengan / untuk folder)',dir?dir+'/':'');if(!n)return;const e=Android.create(n);if(e)return alert(e);n.endsWith('/')?list(dir):openFile(n)};
 $('bQ').onclick=()=>ed.execCommand('find');
 $('bW').onclick=()=>tabs.forEach(t=>t.s.setUseWrapMode(!t.s.getUseWrapMode()));
-$('bD').onclick=()=>{if(cur&&confirm('Hapus permanen '+cur.path+'?')){const e=Android.remove(cur.path);if(e)return alert(e);drop(cur)}};
+const inside=(t,p)=>t.path===p||t.path.startsWith(p+'/');
+function manage(p){const n=prompt('Ubah nama/lokasi, atau kosongkan untuk MENGHAPUS:',p);if(n===null||n===p)return;
+ const hit=tabs.filter(t=>inside(t,p));
+ if(!n){if(!confirm('Hapus permanen '+p+' beserta isinya?'))return;const e=Android.remove(p);if(e)return alert(e);hit.forEach(drop)}
+ else{const e=Android.rename(p,n);if(e)return alert(e);hit.forEach(t=>t.path=n+t.path.slice(p.length));draw()}
+ list(dir)}
+$('bG').onclick=()=>{const q=prompt('Cari teks di seluruh project');if(!q)return;const b=$('tree');b.textContent='Mencari...';b.style.display='block';Android.search(q)};
+function onSearch(r){const box=$('tree');box.textContent='';const row=(n,f)=>{const x=document.createElement('div');x.textContent=n;x.onclick=f;box.appendChild(x)};
+ row(r.length+' hasil (vendor dilewati, maks 200) ✕',()=>box.style.display='none');
+ r.forEach(h=>row(h.path+':'+h.line+'  '+h.text,()=>{openFile(h.path);if(cur&&cur.path===h.path)ed.gotoLine(h.line,0)}))}
+function saveAll(){for(const t of tabs.filter(t=>t.dirty)){const e=Android.write(t.path,t.s.getValue());if(e){alert(e);return false}t.dirty=false}draw();return true}
+$('bT').onclick=()=>{const t=$('term');t.style.display=t.style.display==='none'?'flex':'none';ed.resize()};
+$('bX').onclick=()=>{if(!saveAll())return;$('out').textContent='Menjalankan...';$('bX').disabled=true;Android.cli($('cmd').value)};
+function onCli(o){$('out').textContent=o;$('bX').disabled=false}
+$('bR').onclick=()=>{if(saveAll())Android.run()};
 ed.commands.addCommand({name:'save',bindKey:'Ctrl-S',exec:save});
 ['⇥','$','{','}','(',')','[',']',';','=','"',"'",'<','>','/','->','↶','↷'].forEach(k=>{const b=document.createElement('button');b.textContent=k;
  b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{if(!cur)return;k==='⇥'?ed.indent():k==='↶'?ed.undo():k==='↷'?ed.redo():ed.insert(k)};$('keys').appendChild(b)});
