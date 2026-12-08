@@ -95,7 +95,10 @@ class EditorActivity : AppCompatActivity() {
             JSONObject().put("error", t.message ?: "File bukan UTF-8").toString()
         }
 
-        @JavascriptInterface fun write(rel: String, text: String) = attempt { resolve(rel).writeText(text) }
+        @JavascriptInterface fun write(rel: String, text: String) = attempt {
+            resolve(rel).writeText(text)
+            WebSocketHub.notifyReload()
+        }
 
         @JavascriptInterface fun create(rel: String) = attempt {
             val f = resolve(rel)

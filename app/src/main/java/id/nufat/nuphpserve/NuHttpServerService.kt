@@ -269,7 +269,7 @@ class NuHttpServerService : Service() {
 
             totalRequests++
             val remoteAddr = s.inetAddress?.hostAddress ?: "127.0.0.1"
-            val resp = routeRequest(
+            var resp = routeRequest(
                 method = method,
                 rawTarget = rawTarget,
                 path = path,
@@ -281,6 +281,8 @@ class NuHttpServerService : Service() {
                 remoteAddr = remoteAddr,
                 bodyBytes = bodyBytes
             )
+
+            if (method == "GET" && !path.startsWith("/_")) resp = withLiveReload(resp)
 
             val header = buildString {
                 append("HTTP/1.1 ${resp.status}\r\n")
@@ -304,6 +306,26 @@ class NuHttpServerService : Service() {
 
     private fun jsonResponse(status: String, json: String): HttpResponse =
         HttpResponse(status, "application/json; charset=utf-8", json.toByteArray(Charsets.UTF_8))
+
+    // Sisipkan script auto-refresh hanya ke halaman HTML utuh (punya </body>)
+    private fun withLiveReload(resp: HttpResponse): HttpResponse {
+        if (!resp.contentType.startsWith("text/html", ignoreCase = true)) return resp
+        val encoded = resp.extraHeaders.any { (k, _) ->
+            k.equals("Content-Encoding", true) || k.equals("Content-Disposition", true)
+        }
+        if (encoded) return resp
+        // ISO_8859_1 memetakan byte 1:1, jadi isi asli tidak berubah
+        val html = String(resp.body, Charsets.ISO_8859_1)
+        val at = html.lastIndexOf("</body>", ignoreCase = true)
+        if (at < 0) return resp
+        val script = "<script>(function(){var v=${WebSocketHub.reloadVersion},t;" +
+            "function r(){clearTimeout(t);t=setTimeout(function(){location.reload()},250)}" +
+            "(function c(){var s=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/_livereload');" +
+            "s.onmessage=function(e){var m=JSON.parse(e.data);if(m.type==='reload'||(m.type==='welcome'&&m.v!==v))r()};" +
+            "s.onclose=function(){setTimeout(c,1500)}})()})()</script>"
+        val out = html.substring(0, at) + script + html.substring(at)
+        return HttpResponse(resp.status, resp.contentType, out.toByteArray(Charsets.ISO_8859_1), resp.extraHeaders)
+    }
 
     private fun routeRequest(
         method: String,

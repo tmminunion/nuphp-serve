@@ -84,6 +84,16 @@ object WebSocketHub {
         return sent
     }
 
+    @Volatile
+    var reloadVersion: Long = System.currentTimeMillis()
+        private set
+
+    /** Dipanggil editor setiap file disimpan. */
+    fun notifyReload() {
+        reloadVersion = System.currentTimeMillis()
+        broadcast("_livereload", JSONObject().put("type", "reload").toString())
+    }
+
     fun closeAll() {
         for (c in clients) c.closeQuietly()
         clients.clear()
@@ -116,6 +126,7 @@ object WebSocketHub {
             ServerLog.add("WS connect: $cid (room=$room)")
             client.sendText(JSONObject().apply {
                 put("type", "welcome")
+                put("v", reloadVersion)
                 put("id", cid)
                 put("room", room)
                 put("clients", clients.count { it.room == room })
