@@ -3,13 +3,14 @@
 html,body{margin:0;height:100%;background:#0B1120;color:#E2E8F0;font:13px sans-serif}
 body{display:flex;flex-direction:column}
 .bar{display:flex;overflow-x:auto;flex:none;background:#111827}
+#top{flex-wrap:wrap;overflow:visible}#top button{flex:1 0 auto;padding:9px 7px}
 button{background:none;border:0;color:#E2E8F0;padding:10px 12px;white-space:nowrap}
 .on{color:#38BDF8;border-bottom:2px solid #38BDF8}
 #main{flex:1;position:relative;min-height:0}#ed{position:absolute;inset:0}
 #tree{position:absolute;inset:0 20% 0 0;overflow:auto;background:#111827;z-index:20;display:none}
 #tree div{padding:10px;border-bottom:1px solid #1E293B}
 </style>
-<div class="bar"><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bR">Preview</button></div>
+<div class="bar" id="top"><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bm">A−</button><button id="bp">A+</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bR">Preview</button></div>
 <div class="bar" id="tabs"></div>
 <div id="main"><div id="ed"></div><div id="tree"></div></div>
 <div id="term" style="display:none;flex:none;height:35%;flex-direction:column;border-top:1px solid #334155">
@@ -20,16 +21,27 @@ button{background:none;border:0;color:#E2E8F0;padding:10px 12px;white-space:nowr
 <script>
 const $=i=>document.getElementById(i), ed=ace.edit('ed'), modes=ace.require('ace/ext/modelist');
 ed.setTheme('ace/theme/one_dark');
-ed.setOptions({fontSize:13,enableBasicAutocompletion:true,enableLiveAutocompletion:true,showPrintMargin:false});
+ed.setOptions({enableBasicAutocompletion:true,enableLiveAutocompletion:true,showPrintMargin:false});
 ed.setReadOnly(true);
 let tabs=[],cur=null,dir='';
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+let size,wrap=store('wrap')!=='0';
+function zoom(n){size=Math.min(32,Math.max(8,Math.round(n)));ed.setFontSize(size);store('size',size)}
+zoom(+store('size')||13);
+// cubit dua jari untuk memperbesar/memperkecil
+let pinch=0,base=0;const gap=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+const opt={capture:true,passive:false};
+$('ed').addEventListener('touchstart',e=>{if(e.touches.length===2){pinch=gap(e);base=size;e.preventDefault();e.stopPropagation()}},opt);
+$('ed').addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){zoom(base*gap(e)/pinch);e.preventDefault();e.stopPropagation()}},opt);
+$('ed').addEventListener('touchend',e=>{if(e.touches.length<2)pinch=0},opt);
+window.addEventListener('resize',()=>ed.resize());
 function draw(){$('tabs').textContent='';tabs.forEach(t=>{const b=document.createElement('button');b.textContent=(t.dirty?'● ':'')+t.path.split('/').pop()+'  ✕';b.className=t===cur?'on':'';b.onclick=e=>{e.offsetX>b.offsetWidth-28?close(t):show(t)};$('tabs').appendChild(b)})}
 function show(t){cur=t;ed.setSession(t.s);ed.setReadOnly(false);draw()}
 function blank(){cur=null;ed.setSession(ace.createEditSession(''));ed.setReadOnly(true);draw()}
 function drop(t){tabs=tabs.filter(x=>x!==t);if(t===cur)tabs.length?show(tabs[0]):blank();else draw()}
 function close(t){if(!t.dirty||confirm('Buang perubahan di '+t.path+'?'))drop(t)}
 function openFile(p){let t=tabs.find(x=>x.path===p);if(!t){const r=JSON.parse(Android.read(p));if(r.error)return alert(r.error);
- const s=ace.createEditSession(r.text,modes.getModeForPath(p).mode);s.setUseWorker(false);t={path:p,s:s,dirty:false};
+ const s=ace.createEditSession(r.text,modes.getModeForPath(p).mode);s.setUseWorker(false);s.setUseWrapMode(wrap);t={path:p,s:s,dirty:false};
  s.on('change',()=>{if(!t.dirty){t.dirty=true;draw()}});tabs.push(t)}$('tree').style.display='none';show(t)}
 function save(){if(!cur)return;const e=Android.write(cur.path,cur.s.getValue());if(e)return alert(e);cur.dirty=false;draw()}
 function list(d){dir=d;const box=$('tree');box.textContent='';const row=(n,f)=>{const x=document.createElement('div');x.textContent=n;x.onclick=f;box.appendChild(x);return x};
@@ -40,7 +52,8 @@ $('bF').onclick=()=>{const b=$('tree');if(b.style.display==='block')b.style.disp
 $('bS').onclick=save;
 $('bN').onclick=()=>{const n=prompt('File baru (akhiri dengan / untuk folder)',dir?dir+'/':'');if(!n)return;const e=Android.create(n);if(e)return alert(e);n.endsWith('/')?list(dir):openFile(n)};
 $('bQ').onclick=()=>ed.execCommand('find');
-$('bW').onclick=()=>tabs.forEach(t=>t.s.setUseWrapMode(!t.s.getUseWrapMode()));
+$('bW').onclick=()=>{wrap=!wrap;store('wrap',wrap?1:0);tabs.forEach(t=>t.s.setUseWrapMode(wrap))};
+$('bm').onclick=()=>zoom(size-1);$('bp').onclick=()=>zoom(size+1);
 const inside=(t,p)=>t.path===p||t.path.startsWith(p+'/');
 function manage(p){const n=prompt('Ubah nama/lokasi, atau kosongkan untuk MENGHAPUS:',p);if(n===null||n===p)return;
  const hit=tabs.filter(t=>inside(t,p));

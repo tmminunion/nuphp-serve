@@ -30,6 +30,7 @@ class EditorActivity : AppCompatActivity() {
         root = ProjectManager.getActiveProjectDir(this).canonicalFile
         web = WebView(this)
         web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
         web.webChromeClient = WebChromeClient()
         // Hanya halaman editor bawaan yang boleh dimuat (bridge punya akses file)
         web.webViewClient = object : WebViewClient() {
