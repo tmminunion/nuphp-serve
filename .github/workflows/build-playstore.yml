@@ -6,6 +6,15 @@ on:
     paths-ignore:
       - '**.md'
   workflow_dispatch:
+    inputs:
+      play_tracks:
+        description: "Play Store tracks (koma, mis. internal,alpha,beta,production atau none)"
+        required: false
+        default: "internal,alpha,beta,production"
+      play_status:
+        description: "Status rilis Play Store (draft / completed)"
+        required: false
+        default: "draft"
 
 permissions:
   contents: read
@@ -105,6 +114,7 @@ jobs:
           cp app/build/outputs/bundle/release/app-release.aab "$OUT_AAB"
           echo "apk_file=$OUT_APK" >> "$GITHUB_OUTPUT"
           echo "aab_file=$OUT_AAB" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VER" >> "$GITHUB_OUTPUT"
           ls -lh "$OUT_APK" "$OUT_AAB"
 
       - name: Upload APK & Play Store AAB Artifacts
@@ -115,6 +125,17 @@ jobs:
             ${{ steps.build.outputs.apk_file }}
             ${{ steps.build.outputs.aab_file }}
           retention-days: 1
+
+      - name: Upload AAB to Google Play Console
+        if: ${{ (github.event.inputs.play_tracks || 'internal,alpha,beta,production') != 'none' }}
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: id.nufat.nuphpserve
+          AAB_FILE: ${{ steps.build.outputs.aab_file }}
+          VERSION_NAME: ${{ steps.build.outputs.version_name }}
+          PLAY_TRACKS: ${{ github.event.inputs.play_tracks || 'internal,alpha,beta,production' }}
+          PLAY_STATUS: ${{ github.event.inputs.play_status || 'draft' }}
+        run: node .github/scripts/upload-playstore.mjs
 
       - name: Send Test APK to Telegram
         if: always()
