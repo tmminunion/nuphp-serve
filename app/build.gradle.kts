@@ -24,9 +24,9 @@ android {
             val ksPath = System.getenv("NUPHP_KEYSTORE_PATH")
             if (!ksPath.isNullOrBlank()) {
                 storeFile = file(ksPath)
-                storePassword = System.getenv("NUPHP_KEYSTORE_PASSWORD") ?: "nuphpserve123"
+                storePassword = System.getenv("NUPHP_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("NUPHP_KEY_ALIAS") ?: "nuphpserve"
-                keyPassword = System.getenv("NUPHP_KEY_PASSWORD") ?: "nuphpserve123"
+                keyPassword = System.getenv("NUPHP_KEY_PASSWORD")
             }
             enableV1Signing = true
             enableV2Signing = true
