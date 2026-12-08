@@ -23,6 +23,14 @@
 
 - [ ] **3.4 Studio ala VS Code (`feat/code-editor`):** Explorer (buat/rename/hapus), tab + highlighting Ace offline, cari se-project, panel `php nu`/`artisan`/`spark`, tombol Preview. *Kode selesai, belum di-build & diuji di HP.*
 
+- [ ] **3.5 Polesan UI Studio:**
+  - [ ] Toolbar ikon satu baris + menu `⋮`
+  - [ ] Explorer geser kiri dengan label warna per jenis file
+  - [ ] Status bar (posisi kursor, bahasa, status simpan, server)
+  - [ ] Tombol panah di baris simbol
+  - [ ] Tab dengan tombol tutup lebih besar
+  - [ ] Tema terang (menyusul)
+
 ## Phase 4: Verifikasi Perangkat & Rilis Google Play Store
 - [ ] **4.1 Uji Live di Android 16 (OPPO):** Buat project NuPHP baru → buka `http://127.0.0.1:8080/` → verifikasi routing `Routes.php`, Eloquent SQLite CRUD, CLI `php nu`, DB Manager, dan WebSocket.
 - [ ] **4.2 Aset & Kepatuhan Play Console:** Icon 512×512, Feature Graphic 1024×500, 4+ screenshot, Privacy Policy URL, deklarasi Foreground Service `specialUse`, dan upload `.aab` ke track Internal/Closed Testing.

@@ -76,6 +76,10 @@ class EditorActivity : AppCompatActivity() {
             runOnUiThread { finish() }
         }
 
+        @JavascriptInterface fun project(): String = root.name
+
+        @JavascriptInterface fun serverOn(): Boolean = NuHttpServerService.isRunning
+
         @JavascriptInterface fun initial(): String = intent.getStringExtra("open") ?: ""
 
         @JavascriptInterface fun list(rel: String): String {

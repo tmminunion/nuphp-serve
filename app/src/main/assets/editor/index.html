@@ -1,21 +1,33 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
-html,body{margin:0;height:100%;background:#0B1120;color:#E2E8F0;font:13px sans-serif}
+:root{--bg:#282c34;--panel:#21252b;--line:#181a1f;--text:#d7dae0;--dim:#7f848e;--acc:#38BDF8}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px sans-serif}
 body{display:flex;flex-direction:column}
-.bar{display:flex;overflow-x:auto;flex:none;background:#111827}
-#top{flex-wrap:wrap;overflow:visible}#top button{flex:1 0 auto;padding:9px 7px}
-button{background:none;border:0;color:#E2E8F0;padding:10px 12px;white-space:nowrap}
-.on{color:#38BDF8;border-bottom:2px solid #38BDF8}
+.bar{display:flex;overflow-x:auto;flex:none;background:var(--panel);border-bottom:1px solid var(--line);align-items:center}
+button{background:none;border:0;color:var(--text);padding:10px 12px;white-space:nowrap}
+button:active{background:#3a3f4b}
+#top button{font-size:19px;min-width:44px;height:48px}
+#title{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:bold}
+#menu{position:absolute;right:6px;top:50px;background:var(--panel);border:1px solid #3a3f4b;border-radius:10px;z-index:30;display:none}
+#menu button{display:block;width:170px;text-align:left;padding:12px 16px}
+.tab{display:flex;align-items:center;flex:none;color:var(--dim);border-top:2px solid transparent}
+.tab span{padding:10px 4px 10px 12px}.tab button{color:inherit;padding:10px 12px}
+.tab.on{background:var(--bg);color:var(--text);border-top-color:var(--acc)}
 #main{flex:1;position:relative;min-height:0}#ed{position:absolute;inset:0}
-#tree{position:absolute;inset:0 20% 0 0;overflow:auto;background:#111827;z-index:20;display:none}
-#tree div{padding:10px;border-bottom:1px solid #1E293B}
+#tree{position:absolute;inset:0 18% 0 0;overflow:auto;background:var(--panel);z-index:20;display:none;box-shadow:4px 0 16px #0008}
+#tree div{padding:12px;display:flex;gap:10px;align-items:center;word-break:break-all}
+#tree i{flex:none;width:34px;font:bold 10px monospace;text-align:center}
+#status{display:flex;gap:12px;padding:3px 10px;background:#0f6a94;color:#fff;font-size:11px;flex:none}
+#st{flex:1}
 </style>
-<div class="bar" id="top"><button id="bH">← Home</button><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bm">A−</button><button id="bp">A+</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bR">Preview</button></div>
+<div class="bar" id="top"><button id="bH">←</button><button id="bF">☰</button><span id="title"></span><button id="bS">💾</button><button id="bR">▶</button><button id="bM">⋮</button></div>
+<div id="menu"><button id="bN">Baru</button><button id="bQ">Cari / ganti</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bW">Word wrap</button><button id="bp">Huruf lebih besar</button><button id="bm">Huruf lebih kecil</button></div>
 <div class="bar" id="tabs"></div>
 <div id="main"><div id="ed"></div><div id="tree"></div></div>
 <div id="term" style="display:none;flex:none;height:35%;flex-direction:column;border-top:1px solid #334155">
 <pre id="out" style="flex:1;overflow:auto;margin:0;padding:8px;white-space:pre-wrap">Perintah PHP project, contoh: nu, artisan list, spark routes</pre>
 <div class="bar"><span style="padding:10px">$ php</span><input id="cmd" value="nu" autocapitalize="off" autocomplete="off" style="flex:1;background:#0B1120;color:#E2E8F0;border:0"><button id="bX">Jalankan</button></div></div>
+<div id="status"><span id="st"></span><span id="pos"></span><span id="lang"></span><span id="srv"></span></div>
 <div class="bar" id="keys"></div>
 <script src="ace.js"></script><script src="ext-language_tools.js"></script><script src="ext-modelist.js"></script>
 <script>
@@ -35,7 +47,13 @@ $('ed').addEventListener('touchstart',e=>{if(e.touches.length===2){pinch=gap(e);
 $('ed').addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){zoom(base*gap(e)/pinch);e.preventDefault();e.stopPropagation()}},opt);
 $('ed').addEventListener('touchend',e=>{if(e.touches.length<2)pinch=0},opt);
 window.addEventListener('resize',()=>ed.resize());
-function draw(){$('tabs').textContent='';tabs.forEach(t=>{const b=document.createElement('button');b.textContent=(t.dirty?'● ':'')+t.path.split('/').pop()+'  ✕';b.className=t===cur?'on':'';b.onclick=e=>{e.offsetX>b.offsetWidth-28?close(t):show(t)};$('tabs').appendChild(b)})}
+function draw(){$('tabs').textContent='';tabs.forEach(t=>{const d=document.createElement('div'),n=document.createElement('span'),x=document.createElement('button');
+ d.className='tab'+(t===cur?' on':'');n.textContent=(t.dirty?'● ':'')+t.path.split('/').pop();x.textContent='✕';n.onclick=()=>show(t);x.onclick=()=>close(t);d.append(n,x);$('tabs').appendChild(d)});status()}
+function status(){const c=ed.getCursorPosition();$('st').textContent=cur?(cur.dirty?'● Belum disimpan':'✓ Tersimpan'):'';
+ $('pos').textContent=cur?'Brs '+(c.row+1)+':'+(c.column+1):'';$('lang').textContent=cur?cur.s.$modeId.split('/').pop().toUpperCase():'';
+ $('srv').textContent=Android.serverOn()?'● Server ON':'○ Server OFF'}
+const kinds={php:'#a78bfa',html:'#fb923c',css:'#38bdf8',js:'#facc15',json:'#4ade80',md:'#94a3b8',sql:'#f472b6'};
+function entry(box,tag,color,name,f){const x=document.createElement('div'),i=document.createElement('i'),n=document.createElement('span');i.textContent=tag;i.style.color=color;n.textContent=name;x.append(i,n);x.onclick=f;box.appendChild(x);return x}
 function show(t){cur=t;ed.setSession(t.s);ed.setReadOnly(false);draw()}
 function blank(){cur=null;ed.setSession(ace.createEditSession(''));ed.setReadOnly(true);draw()}
 function drop(t){tabs=tabs.filter(x=>x!==t);if(t===cur)tabs.length?show(tabs[0]):blank();else draw()}
@@ -44,9 +62,11 @@ function openFile(p){let t=tabs.find(x=>x.path===p);if(!t){const r=JSON.parse(An
  const s=ace.createEditSession(r.text,modes.getModeForPath(p).mode);s.setUseWorker(false);s.setUseWrapMode(wrap);t={path:p,s:s,dirty:false};
  s.on('change',()=>{if(!t.dirty){t.dirty=true;draw()}});tabs.push(t)}$('tree').style.display='none';show(t)}
 function save(){if(!cur)return;const e=Android.write(cur.path,cur.s.getValue());if(e)return alert(e);cur.dirty=false;draw()}
-function list(d){dir=d;const box=$('tree');box.textContent='';const row=(n,f)=>{const x=document.createElement('div');x.textContent=n;x.onclick=f;box.appendChild(x);return x};
- if(d)row('⬅ ..',()=>list(d.split('/').slice(0,-1).join('/')));
- JSON.parse(Android.list(d)).forEach(f=>{const p=d?d+'/'+f.name:f.name;row((f.dir?'📁 ':'📄 ')+f.name,()=>f.dir?list(p):openFile(p)).oncontextmenu=e=>{e.preventDefault();manage(p)}})}
+function list(d){dir=d;const box=$('tree');box.textContent='';
+ entry(box,'✕','#7f848e','/'+d,()=>box.style.display='none');
+ if(d)entry(box,'⬅','#d7dae0','..',()=>list(d.split('/').slice(0,-1).join('/')));
+ JSON.parse(Android.list(d)).forEach(f=>{const p=d?d+'/'+f.name:f.name,e=f.name.split('.').pop().toLowerCase();
+ entry(box,f.dir?'▸ DIR':(e.length<5?e.toUpperCase():'FILE'),f.dir?'#38BDF8':(kinds[e]||'#7f848e'),f.name,()=>f.dir?list(p):openFile(p)).oncontextmenu=ev=>{ev.preventDefault();manage(p)}})}
 function hasDirty(){return tabs.some(t=>t.dirty)}
 $('bF').onclick=()=>{const b=$('tree');if(b.style.display==='block')b.style.display='none';else{list(dir);b.style.display='block'}};
 $('bS').onclick=save;
@@ -71,7 +91,12 @@ $('bX').onclick=()=>{if(!saveAll())return;$('out').textContent='Menjalankan...';
 function onCli(o){$('out').textContent=o;$('bX').disabled=false}
 $('bR').onclick=()=>{if(saveAll())Android.preview()};
 ed.commands.addCommand({name:'save',bindKey:'Ctrl-S',exec:save});
-['⇥','$','{','}','(',')','[',']',';','=','"',"'",'<','>','/','->','↶','↷'].forEach(k=>{const b=document.createElement('button');b.textContent=k;
- b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{if(!cur)return;k==='⇥'?ed.indent():k==='↶'?ed.undo():k==='↷'?ed.redo():ed.insert(k)};$('keys').appendChild(b)});
+['⇥','←','↑','↓','→','$','{','}','(',')','[',']',';','=','"',"'",'<','>','/','->','↶','↷'].forEach(k=>{const b=document.createElement('button');b.textContent=k;
+ b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{if(!cur)return;k==='←'?ed.navigateLeft(1):k==='→'?ed.navigateRight(1):k==='↑'?ed.navigateUp(1):k==='↓'?ed.navigateDown(1):k==='⇥'?ed.indent():k==='↶'?ed.undo():k==='↷'?ed.redo():ed.insert(k)};$('keys').appendChild(b)});
+$('title').textContent=Android.project();
+$('bM').onclick=()=>{const m=$('menu');m.style.display=m.style.display==='block'?'none':'block'};
+$('menu').addEventListener('click',()=>$('menu').style.display='none');
+ed.on('focus',()=>$('menu').style.display='none');
+ed.on('changeSelection',status);setInterval(status,2000);
 const first=Android.initial();first?openFile(first):$('bF').onclick();
 </script>
