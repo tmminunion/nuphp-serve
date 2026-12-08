@@ -9,7 +9,7 @@ button{background:none;border:0;color:#E2E8F0;padding:10px 12px;white-space:nowr
 #tree{position:absolute;inset:0 20% 0 0;overflow:auto;background:#111827;z-index:20;display:none}
 #tree div{padding:10px;border-bottom:1px solid #1E293B}
 </style>
-<div class="bar"><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bR">▶ Run</button></div>
+<div class="bar"><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bR">Preview</button></div>
 <div class="bar" id="tabs"></div>
 <div id="main"><div id="ed"></div><div id="tree"></div></div>
 <div id="term" style="display:none;flex:none;height:35%;flex-direction:column;border-top:1px solid #334155">
@@ -55,7 +55,7 @@ function saveAll(){for(const t of tabs.filter(t=>t.dirty)){const e=Android.write
 $('bT').onclick=()=>{const t=$('term');t.style.display=t.style.display==='none'?'flex':'none';ed.resize()};
 $('bX').onclick=()=>{if(!saveAll())return;$('out').textContent='Menjalankan...';$('bX').disabled=true;Android.cli($('cmd').value)};
 function onCli(o){$('out').textContent=o;$('bX').disabled=false}
-$('bR').onclick=()=>{if(saveAll())Android.run()};
+$('bR').onclick=()=>{if(saveAll())Android.preview()};
 ed.commands.addCommand({name:'save',bindKey:'Ctrl-S',exec:save});
 ['⇥','$','{','}','(',')','[',']',';','=','"',"'",'<','>','/','->','↶','↷'].forEach(k=>{const b=document.createElement('button');b.textContent=k;
  b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{if(!cur)return;k==='⇥'?ed.indent():k==='↶'?ed.undo():k==='↷'?ed.redo():ed.insert(k)};$('keys').appendChild(b)});

@@ -154,17 +154,18 @@ class EditorActivity : AppCompatActivity() {
             }.start()
         }
 
-        @JavascriptInterface fun run() {
+        @JavascriptInterface fun preview() {
             runOnUiThread {
-                if (!NuHttpServerService.isRunning) NuHttpServerService.start(this@EditorActivity)
-                web.postDelayed({
-                    try {
-                        val url = "http://127.0.0.1:${ServerPrefs.getPort(this@EditorActivity)}/"
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    } catch (t: Throwable) {
-                        Toast.makeText(this@EditorActivity, "Error: ${t.message}", Toast.LENGTH_SHORT).show()
-                    }
-                }, 600)
+                if (!NuHttpServerService.isRunning) {
+                    Toast.makeText(this@EditorActivity, "Nyalakan server di panel utama", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                try {
+                    val url = "http://127.0.0.1:${ServerPrefs.getPort(this@EditorActivity)}/"
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (t: Throwable) {
+                    Toast.makeText(this@EditorActivity, "Error: ${t.message}", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

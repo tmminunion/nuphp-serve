@@ -21,7 +21,7 @@
 - [x] **3.2 Multi-Framework Auto-Detect (`v1.0.3`):** Auto-detect web root (`public/index.php` untuk Laravel & CodeIgniter 4 vs root `index.php` untuk NuPHP & Native PHP) + auto-detect SQLite DB (`core/database/database.sqlite`, `database/database.sqlite`, `writable/database.sqlite`, `wp-content/database/.ht.sqlite`, `database.sqlite`).
 - [x] **3.3 1-Klik Installer WordPress + Official SQLite (`v1.1.0`):** Download on-demand dari `wordpress.org/latest.zip` + plugin resmi `sqlite-database-integration` (0 byte nambah APK!), auto-konfigurasi `wp-content/db.php` & `wp-config.php` dengan salt unik.
 
-- [ ] **3.4 Studio ala VS Code (`feat/code-editor`):** Explorer (buat/rename/hapus), tab + highlighting Ace offline, cari se-project, panel `php nu`/`artisan`/`spark`, tombol Run. *Kode selesai, belum di-build & diuji di HP.*
+- [ ] **3.4 Studio ala VS Code (`feat/code-editor`):** Explorer (buat/rename/hapus), tab + highlighting Ace offline, cari se-project, panel `php nu`/`artisan`/`spark`, tombol Preview. *Kode selesai, belum di-build & diuji di HP.*
 
 ## Phase 4: Verifikasi Perangkat & Rilis Google Play Store
 - [ ] **4.1 Uji Live di Android 16 (OPPO):** Buat project NuPHP baru → buka `http://127.0.0.1:8080/` → verifikasi routing `Routes.php`, Eloquent SQLite CRUD, CLI `php nu`, DB Manager, dan WebSocket.
