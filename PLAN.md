@@ -48,7 +48,8 @@
 ├── settings.gradle.kts
 ├── build.gradle.kts
 ├── .github/workflows/
-│   └── build-playstore.yml        # Download PHP 8.3 ARM64 + build nuphp_starter.zip + build APK & AAB
+│   ├── build-playstore.yml        # Download PHP 8.3 ARM64 + build nuphp_starter.zip + build APK & AAB
+│   └── release-playstore.yml      # Manual dispatch: bump versionCode + build AAB + upload Play Store (internal/alpha/beta/production)
 └── app/
     ├── build.gradle.kts           # id.nufat.nuphpserve, useLegacyPackaging = true, release signing
     └── src/main/

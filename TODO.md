@@ -40,4 +40,4 @@
 
 ## Phase 4: Verifikasi Perangkat & Rilis Google Play Store
 - [ ] **4.1 Uji Live di Android 16 (OPPO):** Buat project NuPHP baru → buka `http://127.0.0.1:8080/` → verifikasi routing `Routes.php`, Eloquent SQLite CRUD, CLI `php nu`, DB Manager, dan WebSocket.
-- [ ] **4.2 Aset & Kepatuhan Play Console:** Icon 512×512, Feature Graphic 1024×500, 4+ screenshot, Privacy Policy URL, deklarasi Foreground Service `specialUse`, dan upload `.aab` ke track Internal/Closed Testing.
+- [ ] **4.2 Aset & Kepatuhan Play Console:** Icon 512×512 (`playstore-assets/icon-512.png` ✅), Feature Graphic 1024×500 ✅, 5 screenshot ✅, Privacy Policy URL (`https://nufat.id/nuphp-serve/privacy/`) ✅, deklarasi Foreground Service `specialUse` ✅, workflow auto-upload `.github/workflows/release-playstore.yml` (`internal`/`alpha`/`beta`/`production`) ✅. *Sisa: upload `.aab` pertama manual ke track Internal Testing di Play Console, lalu pasang secret `PLAY_STORE_SERVICE_ACCOUNT_JSON` untuk rilis otomatis berikutnya.*
