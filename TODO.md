@@ -24,6 +24,8 @@
 
 - [x] **3.7 Multi-Framework via php-cgi (`v1.1.1`):** Akar masalah WordPress: workflow hanya membundel `libphp.so` (CLI), `libphpcgi.so` belum ikut → header/cookie/redirect hilang. Kini CI membundel php-cgi 8.3 (ext: intl, sodium, ftp, gd, pdo_sqlite, dll). Hasil uji harness Termux (php-cgi 8.3.37 asli): WordPress ✅ (login+dashboard), Laravel 13 ✅ (session/cookie), CodeIgniter 4 ✅, CakePHP 5 ✅, Symfony ✅, Slim ✅, Yii 2 ✅ (captcha `/contact` butuh GD+FreeType), Laminas ✅, Flight ✅, NuPHP starter ✅. Auto-detect badge: Symfony/Slim/CakePHP/Yii 2/Laminas/Flight.
 
+- [x] **3.8 Tab CLI layar penuh (`v1.1.2`):** Tab dock baru "CLI" (Home · Projects · Code · CLI · Settings) berisi terminal layar penuh: output streaming + warna ANSI, stdin interaktif, Ctrl+C, riwayat (↑/↓), Tab-completion, built-in `ls/cd/cat/mkdir/touch/rm/pwd/echo/clear/history/help` (dikunci di folder project), plus `php`, `nu`, `artisan`, `spark`, `composer.phar`. Sesi bertahan saat pindah tab/rotasi; dock disembunyikan saat keyboard tampil. Kartu CLI lama di tab Code dihapus. *Belum diuji di HP.*
+
 - [ ] **3.4 Studio ala VS Code (`feat/code-editor`):** Explorer (buat/rename/hapus), tab + highlighting Ace offline, cari se-project, panel `php nu`/`artisan`/`spark`, tombol Preview. *Kode selesai, belum di-build & diuji di HP.*
 
 - [ ] **3.5 Polesan UI Studio:**

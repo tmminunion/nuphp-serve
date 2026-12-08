@@ -50,7 +50,9 @@ private class NavItem(val box: LinearLayout, val icon: ImageView, val label: Tex
 
 class MainActivity : AppCompatActivity() {
 
-    private var activeTab = 0 // 0=Home, 1=Projects, 2=Code, 3=Settings
+    private var activeTab = 0 // 0=Home, 1=Projects, 2=Code, 3=CLI, 4=Settings
+    private var imeVisible = false
+    private lateinit var dock: LinearLayout
     private var pendingExportSlug: String? = null
 
     private lateinit var topStatusPill: LinearLayout
@@ -71,7 +73,6 @@ class MainActivity : AppCompatActivity() {
 
     private var projectsListBox: LinearLayout? = null
     private var codeListBox: LinearLayout? = null
-    private var tvCliOutput: TextView? = null
 
     private var swAutoStart: NeonToggle? = null
     private var swWakeLock: NeonToggle? = null
@@ -147,7 +148,11 @@ class MainActivity : AppCompatActivity() {
         // Safe WindowInsets for Android 15/16 Edge-to-Edge (anti-overlap jam, baterai, & gesture bar)
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            val bottom = if (imeVisible) maxOf(bars.bottom, ime.bottom) else bars.bottom
+            v.setPadding(bars.left, bars.top, bars.right, bottom)
+            applyDockVisibility()
             insets
         }
         setContentView(rootView)
@@ -166,6 +171,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        TerminalHub.detach()
         stopPulse()
         super.onDestroy()
     }
@@ -262,10 +268,10 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(6), dp(6), dp(6), dp(6))
             layoutParams = lp(MATCH, WRAP).apply { setMargins(dp(8), dp(4), dp(8), dp(6)) }
         }
-        val labels = listOf("Home", "Projects", "Code", "Settings")
+        val labels = listOf("Home", "Projects", "Code", "CLI", "Settings")
         val icons = listOf(
             R.drawable.ic_nav_home, R.drawable.ic_nav_projects,
-            R.drawable.ic_nav_code, R.drawable.ic_nav_settings
+            R.drawable.ic_nav_code, R.drawable.ic_nav_cli, R.drawable.ic_nav_settings
         )
         navItems = labels.mapIndexed { idx, label ->
             val box = LinearLayout(this).apply {
@@ -291,8 +297,14 @@ class MainActivity : AppCompatActivity() {
             navWrap.addView(box)
             NavItem(box, icon, tv)
         }
+        dock = navWrap
         root.addView(navWrap)
         return root
+    }
+
+    /** Di tab CLI, dock disembunyikan saat keyboard tampil supaya layar terminal selega mungkin. */
+    private fun applyDockVisibility() {
+        dock.visibility = if (imeVisible && activeTab == 3) View.GONE else View.VISIBLE
     }
 
     private fun selectTab(idx: Int) {
@@ -315,8 +327,10 @@ class MainActivity : AppCompatActivity() {
             0 -> buildHomePage()
             1 -> buildProjectsPage()
             2 -> buildCodePage()
+            3 -> TerminalPage.build(this, TerminalHub.get(this))
             else -> buildSettingsPage()
         }
+        applyDockVisibility()
         contentContainer.removeAllViews()
         contentContainer.addView(page)
         page.alpha = 0f
@@ -736,46 +750,6 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = makePageColumn()
 
-        val cliCard = makeCard()
-        cliCard.addView(sectionTitle("CLI · php nu"))
-        val cmdRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val etCmd = EditText(this).apply {
-            hint = "nu"
-            setText("nu")
-            setSingleLine(true)
-            styleInput(this)
-            layoutParams = lp(0, WRAP, 1f)
-        }
-        cmdRow.addView(etCmd)
-        cmdRow.addView(spaceH(10))
-        cmdRow.addView(makeButton("Run", Kind.PRIMARY).apply {
-            layoutParams = lp(WRAP, dp(46))
-            setOnClickListener {
-                val cmd = etCmd.text.toString().trim()
-                tvCliOutput?.text = "$ php $cmd ..."
-                Thread {
-                    val out = PhpRuntime.runCli(this@MainActivity, ProjectManager.getActiveProjectDir(this@MainActivity), cmd)
-                    runOnUiThread { tvCliOutput?.text = out }
-                }.start()
-            }
-        })
-        cliCard.addView(cmdRow)
-        cliCard.addView(spaceV(10))
-
-        tvCliOutput = TextView(this).apply {
-            text = "$ php nu"
-            textSize = 11.5f
-            typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#9BE7EF"))
-            background = Neon.panel(this@MainActivity, 12)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-        }
-        cliCard.addView(tvCliOutput)
-        col.addView(cliCard)
-
         val filesCard = makeCard()
         filesCard.addView(sectionTitle("Files · ${ServerPrefs.getActiveProject(this)}"))
         codeListBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -935,7 +909,7 @@ class MainActivity : AppCompatActivity() {
         when (activeTab) {
             1 -> refreshProjectsList()
             2 -> refreshCodeFiles()
-            3 -> {
+            4 -> {
                 swAutoStart?.setChecked(ServerPrefs.isAutoStartEnabled(this))
                 swWakeLock?.setChecked(ServerPrefs.isWakeLockEnabled(this))
                 tvLogs?.text = ServerLog.snapshot().ifEmpty { "No logs yet." }
