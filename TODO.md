@@ -17,7 +17,7 @@
 - [x] **2.4 `DatabaseManager.kt` & `WebSocketHub.kt`:** SQLite DB Manager + Adminer UI (`/_admin/db`) & Native RFC 6455 WebSocket Server (`ws://IP:8080/ws/<room>`).
 
 ## Phase 3: UI Modern Play-Store Ready (Done)
-- [x] **3.1 4 Menu Home (`MainActivity.kt`):** Home (Server Switch, 2x2 Stats, Quick Launch), Projects (1-klik buat project NuPHP offline + Export ZIP), Code & CLI (`php nu` + In-App Code Editor), & Settings (Port, Auto-Start, WakeLock, PHP Info, Live Logs).
+- [x] **3.1 4 Menu Home (`MainActivity.kt`):** Home (Laragon/XAMPP-style control panel + 3 baris modul ringkas + 4 tombol pill `Web`/`Auth`/`DB`/`WS`), Projects (`+ New NuPHP`, `Import ZIP`, `Export ZIP`), Code & CLI (`php nu` + In-App Code Editor), & Settings; dilengkapi `WindowInsetsCompat` anti-overlap status bar & gesture bar (`v1.0.2`).
 
 ## Phase 4: Verifikasi Perangkat & Rilis Google Play Store
 - [ ] **4.1 Uji Live di Android 16 (OPPO):** Buat project NuPHP baru → buka `http://127.0.0.1:8080/` → verifikasi routing `Routes.php`, Eloquent SQLite CRUD, CLI `php nu`, DB Manager, dan WebSocket.
