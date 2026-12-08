@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "id.nufat.nuphpserve"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "id.nufat.nuphpserve"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 7
-        versionName = "1.1.2"
+        targetSdk = 36
+        versionCode = 8
+        versionName = "1.1.3"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
