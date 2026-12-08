@@ -45,11 +45,11 @@ jobs:
           ls -lh app/src/main/jniLibs/arm64-v8a/libphp.so
           readelf -l app/src/main/jniLibs/arm64-v8a/libphp.so | grep -E "LOAD|Align" || true
 
-      - name: Build Pre-Bundled NuPHP v3.1.1 Starter ZIP (with vendor/)
+      - name: Build Pre-Bundled NuPHP v3.1.2 Starter ZIP (with vendor/)
         run: |
           mkdir -p app/src/main/assets
           STARTER_DIR="$RUNNER_TEMP/nuphp-starter"
-          git clone --depth 1 --branch v3.1.1 https://github.com/nufatID/nuPHP.git "$STARTER_DIR"
+          git clone --depth 1 --branch v3.1.2 https://github.com/nufatID/nuPHP.git "$STARTER_DIR"
           rm -rf "$STARTER_DIR/.git"
           cd "$STARTER_DIR"
           composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
