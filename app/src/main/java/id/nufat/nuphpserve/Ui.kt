@@ -88,52 +88,75 @@ object Neon {
 
     fun card(ctx: Context, active: Boolean, radiusDp: Int = 18): Drawable =
         if (active) {
-            gradientBorder(ctx, radiusDp, alpha(CYAN, 200), alpha(VIOLET, 150), SURFACE, 244)
+            ChamferDrawable(
+                ctx, 22f, false, alpha(CYAN, 230), alpha(VIOLET, 170),
+                alpha(SURFACE, 244), glow = CYAN, glowAlpha = 70
+            )
         } else {
-            gradientBorder(ctx, radiusDp, alpha(BLUE, 80), alpha(VIOLET, 30), SURFACE, 240)
+            ChamferDrawable(
+                ctx, 18f, false, alpha(BLUE, 130), alpha(VIOLET, 60),
+                alpha(SURFACE, 240), glow = BLUE, glowAlpha = 30
+            )
         }
 
-    fun ripple(ctx: Context, content: Drawable, radiusDp: Int, color: Int): Drawable {
-        val mask = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            cornerRadius = ctx.px(radiusDp).toFloat()
+    /** Isi transparan + garis tepi warna dengan sudut terpotong dan glow tipis. */
+    fun chamferGhost(
+        ctx: Context, color: Int, cutDp: Float, allCorners: Boolean = true,
+        fillA: Int = 28, strokeA: Int = 150, glowA: Int = 40
+    ): Drawable = ChamferDrawable(
+        ctx, cutDp, allCorners, alpha(color, strokeA), alpha(color, strokeA / 2),
+        alpha(color, fillA), glow = color, glowAlpha = glowA
+    )
+
+    fun ripple(ctx: Context, content: Drawable, radiusDp: Int, color: Int, cutDp: Float = 0f): Drawable {
+        val mask: Drawable = if (cutDp > 0f) {
+            ChamferDrawable(ctx, cutDp, true, Color.WHITE, Color.WHITE, Color.WHITE)
+        } else {
+            GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = ctx.px(radiusDp).toFloat()
+            }
         }
         return RippleDrawable(ColorStateList.valueOf(color), content, mask)
     }
 
     /** Background + warna teks untuk satu gaya tombol. */
     fun button(ctx: Context, kind: Kind, radiusDp: Int): Pair<Drawable, Int> {
-        val r = ctx.px(radiusDp).toFloat()
-        fun grad(a: Int, b: Int): Drawable =
-            GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(a, b)).apply {
-                cornerRadius = r
-            }
-
+        val big = kind == Kind.PRIMARY || kind == Kind.STOP
+        val cut = if (big) 16f else (radiusDp * 0.55f).coerceAtLeast(5f)
         val content: Drawable
         val fg: Int
         when (kind) {
             Kind.PRIMARY -> {
-                content = grad(CYAN, BLUE); fg = Color.parseColor("#02131A")
+                content = ChamferDrawable(
+                    ctx, cut, true, alpha(Color.WHITE, 200), alpha(CYAN, 140),
+                    CYAN, BLUE, glow = CYAN, glowAlpha = 110
+                )
+                fg = Color.parseColor("#02131A")
             }
             Kind.STOP -> {
-                content = grad(Color.parseColor("#FB7185"), Color.parseColor("#F43F5E"))
-                fg = Color.parseColor("#2A0610")
+                content = ChamferDrawable(
+                    ctx, cut, true, Color.parseColor("#FFC2C9"), Color.parseColor("#FF5C70"),
+                    Color.parseColor("#FF4B5C"), Color.parseColor("#C8102E"),
+                    glow = Color.parseColor("#FF3B4E"), glowAlpha = 130
+                )
+                fg = Color.WHITE
             }
             Kind.SECONDARY -> {
-                content = ghost(ctx, CYAN, radiusDp, 28, 150); fg = CYAN
+                content = chamferGhost(ctx, CYAN, cut, false, 28, 170, 36); fg = CYAN
             }
             Kind.SUCCESS -> {
-                content = ghost(ctx, GREEN, radiusDp, 30, 150); fg = GREEN
+                content = chamferGhost(ctx, GREEN, cut, false, 30, 170, 36); fg = GREEN
             }
             Kind.DANGER -> {
-                content = ghost(ctx, RED, radiusDp, 26, 140); fg = RED
+                content = chamferGhost(ctx, RED, cut, false, 26, 160, 36); fg = RED
             }
             Kind.NEUTRAL -> {
-                content = ghost(ctx, Color.WHITE, radiusDp, 14, 44); fg = TEXT
+                content = chamferGhost(ctx, Color.WHITE, cut, false, 14, 60, 0); fg = TEXT
             }
         }
-        val rip = if (kind == Kind.PRIMARY || kind == Kind.STOP) alpha(Color.WHITE, 90) else alpha(fg, 70)
-        return Pair(ripple(ctx, content, radiusDp, rip), fg)
+        val rip = if (big) alpha(Color.WHITE, 90) else alpha(fg, 70)
+        return Pair(ripple(ctx, content, radiusDp, rip, cut), fg)
     }
 
     /** Garis tipis gradien (pemisah). */
