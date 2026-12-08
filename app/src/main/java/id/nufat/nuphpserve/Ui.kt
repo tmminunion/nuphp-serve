@@ -178,39 +178,63 @@ object Neon {
         return RippleDrawable(ColorStateList.valueOf(color), content, mask)
     }
 
-    /** Background + warna teks untuk satu gaya tombol. */
+    /** Background + warna teks untuk satu gaya tombol (model kapsul 3D glowing seperti pill RUNNING). */
     fun button(ctx: Context, kind: Kind, radiusDp: Int): Pair<Drawable, Int> {
-        val big = kind == Kind.PRIMARY || kind == Kind.STOP
-        val cut = if (big) 14f else (radiusDp * 0.55f).coerceAtLeast(6f)
         val content: Drawable
         val fg: Int
         when (kind) {
             Kind.PRIMARY -> {
-                content = ChamferDrawable(
-                    ctx, cut, true, alpha(Color.WHITE, 210), alpha(CYAN, 160),
-                    CYAN, BLUE, glow = CYAN, glowAlpha = 110, verticalFill = false
+                content = PillGlowDrawable(
+                    ctx, CYAN,
+                    Color.parseColor("#00C8F5"), Color.parseColor("#1358D4"),
+                    glowAlpha = 110
                 )
-                fg = Color.parseColor("#02131A")
+                fg = Color.WHITE
             }
             Kind.STOP -> {
                 content = HeroButtonDrawable(ctx, isStop = true)
                 fg = Color.WHITE
             }
             Kind.SECONDARY -> {
-                content = chamferGhost(ctx, BLUE, cut, true, 34, 185, 48); fg = TEXT
+                content = PillGlowDrawable(
+                    ctx, BLUE,
+                    alpha(Color.parseColor("#143A7D"), 238),
+                    alpha(Color.parseColor("#08193B"), 248),
+                    glowAlpha = 82
+                )
+                fg = Color.WHITE
             }
             Kind.SUCCESS -> {
-                content = chamferGhost(ctx, GREEN, cut, true, 32, 180, 44); fg = GREEN
+                content = PillGlowDrawable(
+                    ctx, GREEN,
+                    alpha(Color.parseColor("#0D4A36"), 238),
+                    alpha(Color.parseColor("#062319"), 248),
+                    glowAlpha = 88
+                )
+                fg = GREEN
             }
             Kind.DANGER -> {
-                content = chamferGhost(ctx, RED, cut, true, 28, 175, 44); fg = RED
+                content = PillGlowDrawable(
+                    ctx, RED,
+                    alpha(Color.parseColor("#541326"), 238),
+                    alpha(Color.parseColor("#260813"), 248),
+                    glowAlpha = 82
+                )
+                fg = Color.parseColor("#FF7A90")
             }
             Kind.NEUTRAL -> {
-                content = chamferGhost(ctx, Color.WHITE, cut, true, 16, 75, 0); fg = TEXT
+                content = PillGlowDrawable(
+                    ctx, Color.parseColor("#8CA6D9"),
+                    alpha(Color.parseColor("#1B2B4F"), 232),
+                    alpha(Color.parseColor("#0C1429"), 246),
+                    glowAlpha = 45
+                )
+                fg = TEXT
             }
         }
-        val rip = if (big) alpha(Color.WHITE, 90) else alpha(fg, 70)
-        return Pair(ripple(ctx, content, radiusDp, rip, cut), fg)
+        val rip = if (kind == Kind.PRIMARY || kind == Kind.STOP) alpha(Color.WHITE, 90) else alpha(fg, 70)
+        val ripRad = if (kind == Kind.STOP) radiusDp else 999
+        return Pair(ripple(ctx, content, ripRad, rip), fg)
     }
 
     /** Garis tipis gradien neon (pemisah header). */

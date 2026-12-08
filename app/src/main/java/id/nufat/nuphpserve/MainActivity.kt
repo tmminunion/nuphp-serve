@@ -1047,8 +1047,9 @@ class MainActivity : AppCompatActivity() {
         textSize = 12f
         setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
         gravity = Gravity.CENTER
-        setPadding(dp(14), dp(8), dp(14), dp(8))
-        styleKind(this, kind, 10)
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+        setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Neon.alpha(Color.BLACK, 160))
+        styleKind(this, kind, 999)
         setOnClickListener { onClick() }
     }
 
