@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#0B1120;color:#E2E8F0;font:13px sans-serif}
+body{display:flex;flex-direction:column}
+.bar{display:flex;overflow-x:auto;flex:none;background:#111827}
+button{background:none;border:0;color:#E2E8F0;padding:10px 12px;white-space:nowrap}
+.on{color:#38BDF8;border-bottom:2px solid #38BDF8}
+#main{flex:1;position:relative;min-height:0}#ed{position:absolute;inset:0}
+#tree{position:absolute;inset:0 20% 0 0;overflow:auto;background:#111827;z-index:20;display:none}
+#tree div{padding:10px;border-bottom:1px solid #1E293B}
+</style>
+<div class="bar"><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bD">Hapus</button></div>
+<div class="bar" id="tabs"></div>
+<div id="main"><div id="ed"></div><div id="tree"></div></div>
+<div class="bar" id="keys"></div>
+<script src="ace.js"></script><script src="ext-language_tools.js"></script><script src="ext-modelist.js"></script>
+<script>
+const $=i=>document.getElementById(i), ed=ace.edit('ed'), modes=ace.require('ace/ext/modelist');
+ed.setTheme('ace/theme/one_dark');
+ed.setOptions({fontSize:13,enableBasicAutocompletion:true,enableLiveAutocompletion:true,showPrintMargin:false});
+ed.setReadOnly(true);
+let tabs=[],cur=null,dir='';
+function draw(){$('tabs').textContent='';tabs.forEach(t=>{const b=document.createElement('button');b.textContent=(t.dirty?'● ':'')+t.path.split('/').pop()+'  ✕';b.className=t===cur?'on':'';b.onclick=e=>{e.offsetX>b.offsetWidth-28?close(t):show(t)};$('tabs').appendChild(b)})}
+function show(t){cur=t;ed.setSession(t.s);ed.setReadOnly(false);draw()}
+function blank(){cur=null;ed.setSession(ace.createEditSession(''));ed.setReadOnly(true);draw()}
+function drop(t){tabs=tabs.filter(x=>x!==t);if(t===cur)tabs.length?show(tabs[0]):blank();else draw()}
+function close(t){if(!t.dirty||confirm('Buang perubahan di '+t.path+'?'))drop(t)}
+function openFile(p){let t=tabs.find(x=>x.path===p);if(!t){const r=JSON.parse(Android.read(p));if(r.error)return alert(r.error);
+ const s=ace.createEditSession(r.text,modes.getModeForPath(p).mode);s.setUseWorker(false);t={path:p,s:s,dirty:false};
+ s.on('change',()=>{if(!t.dirty){t.dirty=true;draw()}});tabs.push(t)}$('tree').style.display='none';show(t)}
+function save(){if(!cur)return;const e=Android.write(cur.path,cur.s.getValue());if(e)return alert(e);cur.dirty=false;draw()}
+function list(d){dir=d;const box=$('tree');box.textContent='';const row=(n,f)=>{const x=document.createElement('div');x.textContent=n;x.onclick=f;box.appendChild(x)};
+ if(d)row('⬅ ..',()=>list(d.split('/').slice(0,-1).join('/')));
+ JSON.parse(Android.list(d)).forEach(f=>{const p=d?d+'/'+f.name:f.name;row((f.dir?'📁 ':'📄 ')+f.name,()=>f.dir?list(p):openFile(p))})}
+function hasDirty(){return tabs.some(t=>t.dirty)}
+$('bF').onclick=()=>{const b=$('tree');if(b.style.display==='block')b.style.display='none';else{list(dir);b.style.display='block'}};
+$('bS').onclick=save;
+$('bN').onclick=()=>{const n=prompt('Nama file baru (relatif ke root project)',dir?dir+'/':'');if(!n)return;const e=Android.create(n);if(e)return alert(e);openFile(n)};
+$('bQ').onclick=()=>ed.execCommand('find');
+$('bW').onclick=()=>tabs.forEach(t=>t.s.setUseWrapMode(!t.s.getUseWrapMode()));
+$('bD').onclick=()=>{if(cur&&confirm('Hapus permanen '+cur.path+'?')){const e=Android.remove(cur.path);if(e)return alert(e);drop(cur)}};
+ed.commands.addCommand({name:'save',bindKey:'Ctrl-S',exec:save});
+['⇥','$','{','}','(',')','[',']',';','=','"',"'",'<','>','/','->','↶','↷'].forEach(k=>{const b=document.createElement('button');b.textContent=k;
+ b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{if(!cur)return;k==='⇥'?ed.indent():k==='↶'?ed.undo():k==='↷'?ed.redo():ed.insert(k)};$('keys').appendChild(b)});
+const first=Android.initial();first?openFile(first):$('bF').onclick();
+</script>

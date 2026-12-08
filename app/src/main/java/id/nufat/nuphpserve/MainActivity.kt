@@ -546,6 +546,8 @@ class MainActivity : AppCompatActivity() {
         val filesCard = makeCard()
         filesCard.addView(sectionTitle("Files · ${ServerPrefs.getActiveProject(this)}"))
         codeListBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        filesCard.addView(makeButton("Buka Editor", "#38BDF8", "#0B1120").apply { setOnClickListener { openEditor(null) } })
+        filesCard.addView(spaceV(8))
         filesCard.addView(codeListBox)
         col.addView(filesCard)
 
@@ -576,38 +578,13 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(Color.parseColor("#E2E8F0"))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
-            row.addView(makeSmallBtn("Edit", "#1E293B", "#38BDF8") { showCodeEditor(file, rel) })
+            row.addView(makeSmallBtn("Edit", "#1E293B", "#38BDF8") { openEditor(rel) })
             box.addView(row)
         }
     }
 
-    private fun showCodeEditor(file: File, relName: String) {
-        val et = EditText(this).apply {
-            setText(try { file.readText() } catch (_: Throwable) { "" })
-            minLines = 12
-            maxLines = 18
-            gravity = Gravity.TOP or Gravity.START
-            typeface = Typeface.MONOSPACE
-            textSize = 11f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        }
-        val wrap = LinearLayout(this).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(4))
-            addView(et, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-        AlertDialog.Builder(this)
-            .setTitle(relName)
-            .setView(wrap)
-            .setPositiveButton("Save") { _, _ ->
-                try {
-                    file.writeText(et.text.toString())
-                    Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
-                } catch (t: Throwable) {
-                    Toast.makeText(this, "Error: ${t.message}", Toast.LENGTH_LONG).show()
-                }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+    private fun openEditor(relName: String?) {
+        startActivity(Intent(this, EditorActivity::class.java).putExtra("open", relName))
     }
 
     // =========================================================================
