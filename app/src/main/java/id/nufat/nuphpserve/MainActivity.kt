@@ -23,6 +23,7 @@ import android.text.SpannableString
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -61,7 +62,9 @@ class MainActivity : AppCompatActivity() {
 
     private var tvHomeProject: TextView? = null
     private var tvHomeUrl: TextView? = null
-    private var btnMasterToggle: Button? = null
+    private var btnMasterToggle: LinearLayout? = null
+    private var ivMasterIcon: ImageView? = null
+    private var tvMasterLabel: TextView? = null
     private var tvSrvHttpBadge: TextView? = null
     private var tvSrvDbBadge: TextView? = null
     private var tvSrvWsBadge: TextView? = null
@@ -185,11 +188,11 @@ class MainActivity : AppCompatActivity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(12))
+            setPadding(dp(16), dp(12), dp(16), dp(10))
         }
         topBar.addView(ImageView(this).apply {
             setImageDrawable(NeonLogoDrawable())
-            layoutParams = lp(dp(48), dp(48)).apply { rightMargin = dp(12) }
+            layoutParams = lp(dp(46), dp(46)).apply { rightMargin = dp(10) }
         })
 
         val titleCol = LinearLayout(this).apply {
@@ -198,36 +201,38 @@ class MainActivity : AppCompatActivity() {
         }
         titleCol.addView(TextView(this).apply {
             text = SpannableString("NuPHP Serve").apply {
-                setSpan(ForegroundColorSpan(Neon.CYAN), 6, 11, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(StyleSpan(Typeface.BOLD), 0, 5, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(Color.WHITE), 0, 5, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(Color.parseColor("#DDE8FF")), 6, 11, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            textSize = 23f
-            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
-            setTextColor(Neon.TEXT)
+            textSize = 22f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
         })
         titleCol.addView(TextView(this).apply {
-            text = "Powerful  •  Fast  •  Secure"
+            text = "Powerful • Fast • Secure"
             textSize = 11.5f
-            letterSpacing = 0.03f
+            letterSpacing = 0.02f
             setTextColor(Neon.MUTED)
         })
         topBar.addView(titleCol)
 
-        statusDot = View(this).apply {
-            background = Neon.oval(Neon.RED)
-            layoutParams = lp(dp(8), dp(8)).apply { rightMargin = dp(8) }
+        statusDot = ImageView(this).apply {
+            setImageDrawable(DotDrawable(this@MainActivity, Neon.RED))
+            layoutParams = lp(dp(14), dp(14)).apply { rightMargin = dp(6) }
         }
         statusLabel = TextView(this).apply {
             text = "STOPPED"
-            textSize = 10.5f
-            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            letterSpacing = 0.14f
+            textSize = 11.5f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            letterSpacing = 0.08f
             setTextColor(Neon.RED)
         }
         topStatusPill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = Neon.chamferGhost(this@MainActivity, Neon.RED, 9f, true, 24, 170, 60)
-            setPadding(dp(14), dp(8), dp(15), dp(8))
+            background = Neon.statusPill(this@MainActivity, false)
+            setPadding(dp(14), dp(8), dp(16), dp(8))
             addView(statusDot)
             addView(statusLabel)
         }
@@ -244,15 +249,17 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(contentContainer)
 
-        // ---- Floating glass nav
+        // ---- Bottom cyber glass dock
         val navWrap = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             background = ChamferDrawable(
-                this@MainActivity, 18f, false, Neon.alpha(Neon.CYAN, 130), Neon.alpha(Neon.VIOLET, 90),
-                Neon.alpha(Neon.SURFACE, 246), glow = Neon.BLUE, glowAlpha = 45
+                this@MainActivity, 14f, true, Neon.alpha(Neon.CYAN, 170), Neon.alpha(Neon.VIOLET, 145),
+                Neon.alpha(Color.parseColor("#0A1533"), 246), Neon.alpha(Color.parseColor("#050A1B"), 252),
+                glow = Neon.BLUE, glowAlpha = 60, strokeDp = 1.25f
             )
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            layoutParams = lp(MATCH, WRAP).apply { setMargins(dp(16), dp(6), dp(16), dp(10)) }
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            layoutParams = lp(MATCH, WRAP).apply { setMargins(dp(8), dp(4), dp(8), dp(6)) }
         }
         val labels = listOf("Home", "Projects", "Code", "Settings")
         val icons = listOf(
@@ -269,15 +276,14 @@ class MainActivity : AppCompatActivity() {
             }
             val icon = ImageView(this).apply {
                 setImageResource(icons[idx])
-                layoutParams = lp(dp(22), dp(22))
+                layoutParams = lp(dp(23), dp(23))
             }
             val tv = TextView(this).apply {
-                text = label.uppercase()
-                textSize = 9.5f
-                letterSpacing = 0.12f
+                text = label
+                textSize = 11.5f
                 gravity = Gravity.CENTER
-                typeface = Typeface.MONOSPACE
-                setPadding(0, dp(4), 0, 0)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(0, dp(3), 0, 0)
             }
             box.addView(icon)
             box.addView(tv)
@@ -292,15 +298,14 @@ class MainActivity : AppCompatActivity() {
         activeTab = idx
         navItems.forEachIndexed { i, n ->
             val on = i == idx
-            val col = if (on) Neon.CYAN else Neon.DIM
-            n.icon.imageTintList = ColorStateList.valueOf(col)
-            n.label.setTextColor(col)
-            n.label.setTypeface(Typeface.MONOSPACE, if (on) Typeface.BOLD else Typeface.NORMAL)
+            n.icon.imageTintList = ColorStateList.valueOf(if (on) Color.parseColor("#4BF2FF") else Color.parseColor("#8A9EC4"))
+            n.label.setTextColor(if (on) Color.WHITE else Color.parseColor("#8A9EC4"))
+            n.label.setTypeface(Typeface.create("sans-serif-medium", if (on) Typeface.BOLD else Typeface.NORMAL))
             n.box.background = if (on) {
                 ChamferDrawable(
-                    this, 14f, true, Neon.alpha(Neon.CYAN, 230), Neon.alpha(Neon.VIOLET, 170),
-                    Color.parseColor("#0A2A44"), Color.parseColor("#0C1E3E"),
-                    glow = Neon.CYAN, glowAlpha = 90
+                    this, 13f, true, Color.parseColor("#7CF8FF"), Neon.VIOLET,
+                    Color.parseColor("#184E94"), Color.parseColor("#0E2252"),
+                    glow = Neon.CYAN, glowAlpha = 110, strokeDp = 1.4f
                 )
             } else null
         }
@@ -325,47 +330,127 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = makePageColumn()
 
-        // Master control card
-        val ctrl = makeCard(active = true)
+        // Master control card (with 3D server rack art blended behind top-right)
+        val ctrlWrap = FrameLayout(this).apply {
+            background = Neon.card(this@MainActivity, active = true)
+            layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(16) }
+        }
+        ctrlWrap.addView(ImageView(this).apply {
+            setImageDrawable(RackDrawable(this@MainActivity))
+            alpha = 0.88f
+            layoutParams = FrameLayout.LayoutParams(dp(86), dp(104), Gravity.END or Gravity.TOP).apply {
+                topMargin = dp(4)
+                rightMargin = dp(10)
+            }
+        })
+
+        val ctrl = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            layoutParams = FrameLayout.LayoutParams(MATCH, WRAP)
+        }
+
+        // Project header row: 3D Hex + project name + capsule Switch button
         val headRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(10))
-            layoutParams = lp(MATCH, WRAP).apply { rightMargin = dp(62) }
+            layoutParams = lp(MATCH, WRAP).apply { rightMargin = dp(56) }
         }
         headRow.addView(ImageView(this).apply {
             setImageDrawable(HexIconDrawable())
-            layoutParams = lp(dp(42), dp(42)).apply { rightMargin = dp(14) }
+            layoutParams = lp(dp(44), dp(44)).apply { rightMargin = dp(12) }
         })
         tvHomeProject = TextView(this).apply {
             text = "starter"
-            textSize = 22f
+            textSize = 21f
             setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
             setTextColor(Color.WHITE)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            layoutParams = lp(0, WRAP, 1f)
+            layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(10) }
         }
         headRow.addView(tvHomeProject)
-        headRow.addView(makeSmallBtn("Switch", Kind.SECONDARY) { selectTab(1) })
+
+        val switchBtn = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Neon.switchPill(this@MainActivity)
+            setPadding(dp(12), dp(7), dp(14), dp(7))
+            setOnClickListener { selectTab(1) }
+            addView(ImageView(this@MainActivity).apply {
+                setImageDrawable(IconDrawable(this@MainActivity, Ico.SWITCH, Neon.CYAN, 15))
+                layoutParams = lp(dp(15), dp(15)).apply { rightMargin = dp(6) }
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "Switch"
+                textSize = 13f
+                setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+                setTextColor(Color.WHITE)
+            })
+        }
+        headRow.addView(switchBtn)
         ctrl.addView(headRow)
 
-        tvHomeUrl = TextView(this).apply {
-            text = "http://127.0.0.1:8080"
-            textSize = 12.5f
-            typeface = Typeface.MONOSPACE
-            setTextColor(Neon.CYAN)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(14); rightMargin = dp(62) }
+        // Single-line URL + Tap to copy row
+        val urlRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(14))
+            layoutParams = lp(MATCH, WRAP).apply { rightMargin = dp(52) }
             setOnClickListener {
                 val url = "http://${NuHttpServerService.getLocalIpAddress()}:${ServerPrefs.getPort(this@MainActivity)}/"
                 copyText("Server URL", url)
             }
         }
-        ctrl.addView(tvHomeUrl)
+        urlRow.addView(ImageView(this).apply {
+            setImageDrawable(IconDrawable(this@MainActivity, Ico.LINK, Neon.CYAN, 15))
+            layoutParams = lp(dp(15), dp(15)).apply { rightMargin = dp(7) }
+        })
+        tvHomeUrl = TextView(this).apply {
+            text = "http://127.0.0.1:8080"
+            textSize = 13.5f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+            setTextColor(Color.parseColor("#38D9FF"))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(10) }
+        }
+        urlRow.addView(tvHomeUrl)
+        urlRow.addView(ImageView(this).apply {
+            setImageDrawable(IconDrawable(this@MainActivity, Ico.COPY, Neon.MUTED, 14))
+            layoutParams = lp(dp(14), dp(14)).apply { rightMargin = dp(5) }
+        })
+        urlRow.addView(TextView(this).apply {
+            text = "Tap to copy"
+            textSize = 12f
+            setTextColor(Color.parseColor("#9FB2D6"))
+        })
+        ctrl.addView(urlRow)
 
-        btnMasterToggle = makeButton("▶  Start All", Kind.PRIMARY).apply {
-            layoutParams = lp(MATCH, dp(58))
+        // Hero pointed-hexagon Master Toggle button
+        ivMasterIcon = ImageView(this).apply {
+            setImageDrawable(IconDrawable(this@MainActivity, Ico.PLAY, Color.WHITE, 18))
+            layoutParams = lp(dp(18), dp(18)).apply { rightMargin = dp(10) }
+        }
+        tvMasterLabel = TextView(this).apply {
+            text = "Start Server"
+            textSize = 18.5f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            setTextColor(Color.WHITE)
+            letterSpacing = 0.02f
+        }
+        btnMasterToggle = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = Neon.ripple(
+                this@MainActivity,
+                HeroButtonDrawable(this@MainActivity, isStop = false),
+                14, Neon.alpha(Color.WHITE, 90)
+            )
+            layoutParams = lp(MATCH, dp(60))
+            addView(ivMasterIcon)
+            addView(tvMasterLabel)
             setOnClickListener {
                 if (NuHttpServerService.isRunning) {
                     NuHttpServerService.stop(this@MainActivity)
@@ -376,7 +461,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         ctrl.addView(btnMasterToggle)
-        ctrl.addView(spaceV(12))
+        ctrl.addView(spaceV(14))
 
         // 4 quick pills: Web | Auth | DB | WS
         val pillRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -396,34 +481,36 @@ class MainActivity : AppCompatActivity() {
             openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/_admin/ws")
         })
         ctrl.addView(pillRow)
-        ctrl.layoutParams = FrameLayout.LayoutParams(MATCH, WRAP)
-        val ctrlWrap = FrameLayout(this).apply { layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(14) } }
+
         ctrlWrap.addView(ctrl)
-        ctrlWrap.addView(ImageView(this).apply {
-            setImageDrawable(RackDrawable(this@MainActivity))
-            layoutParams = FrameLayout.LayoutParams(dp(46), dp(84), Gravity.END or Gravity.TOP).apply {
-                topMargin = dp(20); rightMargin = dp(20)
-            }
-        })
         col.addView(ctrlWrap)
 
-        // Services
+        // Services card
         val srvCard = makeCard()
         srvCard.addView(bigTitle("Services"))
 
-        val rowHttp = makeServiceRow("HTTP - PHP 8.3", ":8080", "Open", Ico.CODE, Neon.VIOLET) {
+        val rowHttp = makeServiceRow(
+            "HTTP - PHP 8.3", ":8080", "Open",
+            Ico.CODE, Neon.VIOLET, Ico.EXTERNAL, Neon.BLUE
+        ) {
             openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/")
         }
         tvSrvHttpBadge = rowHttp.second
         srvCard.addView(rowHttp.first)
 
-        val rowDb = makeServiceRow("SQLite 3", "database.sqlite", "Admin", Ico.DB, Neon.CYAN) {
+        val rowDb = makeServiceRow(
+            "SQLite 3", "database.sqlite", "Admin",
+            Ico.DB, Neon.CYAN, Ico.GEAR, Neon.BLUE
+        ) {
             openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/_admin/db")
         }
         tvSrvDbBadge = rowDb.second
         srvCard.addView(rowDb.first)
 
-        val rowWs = makeServiceRow("WebSocket", "/ws/lobby", "Test", Ico.WIFI, Neon.VIOLET) {
+        val rowWs = makeServiceRow(
+            "WebSocket", "/ws/lobby", "Test",
+            Ico.WIFI, Neon.VIOLET, Ico.PLAY, Neon.VIOLET
+        ) {
             openUrl("http://127.0.0.1:${ServerPrefs.getPort(this)}/_admin/ws")
         }
         tvSrvWsBadge = rowWs.second
@@ -861,25 +948,22 @@ class MainActivity : AppCompatActivity() {
         val c = if (on) Neon.GREEN else Neon.RED
         statusLabel.text = if (on) "RUNNING" else "STOPPED"
         statusLabel.setTextColor(c)
-        statusDot.background = Neon.oval(c)
-        topStatusPill.background = Neon.chamferGhost(this, c, 9f, true, 24, 170, 60)
+        (statusDot as? ImageView)?.setImageDrawable(DotDrawable(this, c))
+        topStatusPill.background = Neon.statusPill(this, on)
         if (on) startPulse() else stopPulse()
 
         tvHomeProject?.text = proj
-        tvHomeUrl?.text = SpannableString("http://$ip:$port\ntap to copy").apply {
-            val i = indexOf('\n') + 1
-            setSpan(RelativeSizeSpan(0.82f), i, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(ForegroundColorSpan(Neon.MUTED), i, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        btnMasterToggle?.let {
-            it.text = if (on) "■  Stop Server" else "▶  Start All"
-            styleKind(it, if (on) Kind.STOP else Kind.PRIMARY, 14)
-        }
+        tvHomeUrl?.text = "http://$ip:$port"
+        btnMasterToggle?.background = Neon.ripple(
+            this, HeroButtonDrawable(this, isStop = on), 14, Neon.alpha(Color.WHITE, 90)
+        )
+        ivMasterIcon?.setImageDrawable(IconDrawable(this, if (on) Ico.STOP_SQ else Ico.PLAY, Color.WHITE, 18))
+        tvMasterLabel?.text = if (on) "Stop Server" else "Start Server"
 
         tvSrvHttpBadge?.let { setStatusBadge(it, if (on) ":$port" else "OFF", if (on) Neon.GREEN else Neon.DIM) }
         tvSrvDbBadge?.let { setStatusBadge(it, "READY", Neon.GREEN) }
         tvSrvWsBadge?.let {
-            setStatusBadge(it, if (on) "${WebSocketHub.clientCount()} conn" else "OFF", if (on) Neon.CYAN else Neon.DIM)
+            setStatusBadge(it, if (on) "${WebSocketHub.clientCount()} conn" else "OFF", if (on) Neon.BLUE else Neon.DIM)
         }
     }
 
@@ -970,32 +1054,38 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             background = Neon.ripple(
                 this@MainActivity,
-                Neon.chamferGhost(this@MainActivity, accent, 9f, false, 20, 150, 38),
+                Neon.chamferGhost(this@MainActivity, accent, 9f, true, 26, 175, 52),
                 12, Neon.alpha(accent, 70), 9f
             )
-            setPadding(dp(4), dp(12), dp(4), dp(12))
+            setPadding(dp(4), dp(11), dp(4), dp(11))
             layoutParams = lp(0, WRAP, 1f)
             addView(ImageView(this@MainActivity).apply {
-                setImageDrawable(IconDrawable(this@MainActivity, icon, accent, 20))
-                layoutParams = lp(dp(20), dp(20)).apply { rightMargin = dp(7) }
+                setImageDrawable(IconDrawable(this@MainActivity, icon, accent, 19))
+                layoutParams = lp(dp(19), dp(19)).apply { rightMargin = dp(6) }
             })
             addView(TextView(this@MainActivity).apply {
                 text = label
-                textSize = 13.5f
+                textSize = 13f
                 setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
-                setTextColor(accent)
+                setTextColor(if (accent == Neon.AMBER) Color.parseColor("#FFE8B0") else Color.WHITE)
             })
             setOnClickListener { onClick() }
         }
 
-    private fun bigTitle(title: String): TextView = TextView(this).apply {
-        text = SpannableString("///  $title").apply {
-            setSpan(ForegroundColorSpan(Neon.CYAN), 0, 3, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        textSize = 19f
-        setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
-        setTextColor(Neon.TEXT)
+    private fun bigTitle(title: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         setPadding(0, 0, 0, dp(14))
+        addView(ImageView(this@MainActivity).apply {
+            setImageDrawable(SlashAccentDrawable(this@MainActivity))
+            layoutParams = lp(dp(28), dp(16)).apply { rightMargin = dp(10) }
+        })
+        addView(TextView(this@MainActivity).apply {
+            text = title
+            textSize = 19f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            setTextColor(Color.WHITE)
+        })
     }
 
     private fun setStatusBadge(tv: TextView, label: String, color: Int) {
@@ -1056,49 +1146,81 @@ class MainActivity : AppCompatActivity() {
         else -> Neon.MUTED
     }
 
-    private fun makeServiceRow(name: String, sub: String, actionLabel: String, iconType: Int, iconColor: Int, onAction: () -> Unit): Pair<LinearLayout, TextView> {
+    private fun makeServiceRow(
+        name: String,
+        sub: String,
+        actionLabel: String,
+        iconType: Int,
+        iconColor: Int,
+        actionIcon: Int,
+        actionAccent: Int,
+        onAction: () -> Unit
+    ): Pair<LinearLayout, TextView> {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = ChamferDrawable(
-                this@MainActivity, 12f, false, Neon.alpha(Neon.BLUE, 110), Neon.alpha(Neon.VIOLET, 50),
-                Neon.alpha(Neon.SURFACE_DEEP, 245)
+                this@MainActivity, 10f, true, Neon.alpha(Neon.BLUE, 130), Neon.alpha(Neon.VIOLET, 80),
+                Neon.alpha(Color.parseColor("#0B1633"), 240), Neon.alpha(Color.parseColor("#070E24"), 246),
+                glow = Neon.BLUE, glowAlpha = 26, strokeDp = 1.1f
             )
-            setPadding(dp(14), dp(12), dp(13), dp(12))
+            setPadding(dp(12), dp(11), dp(12), dp(11))
             layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(10) }
         }
         row.addView(ImageView(this).apply {
-            setImageDrawable(IconDrawable(this@MainActivity, iconType, iconColor, 24))
-            background = Neon.chamferGhost(this@MainActivity, iconColor, 8f, false, 22, 120, 0)
+            setImageDrawable(IconDrawable(this@MainActivity, iconType, iconColor, 23))
+            background = Neon.chamferGhost(this@MainActivity, iconColor, 7f, true, 30, 145, 32)
             setPadding(dp(10), dp(10), dp(10), dp(10))
-            layoutParams = lp(dp(46), dp(46)).apply { rightMargin = dp(14) }
+            layoutParams = lp(dp(44), dp(44)).apply { rightMargin = dp(12) }
         })
         val left = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = lp(0, WRAP, 1f)
+            layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(6) }
         }
         left.addView(TextView(this).apply {
             text = name
-            textSize = 13.5f
+            textSize = 14f
             setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
-            setTextColor(Neon.TEXT)
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
         left.addView(TextView(this).apply {
             text = sub
-            textSize = 10.5f
-            typeface = Typeface.MONOSPACE
+            textSize = 11.5f
             setTextColor(Neon.MUTED)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
         row.addView(left)
 
         val badge = TextView(this).apply {
-            textSize = 13f
+            textSize = 12.5f
             setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
-            layoutParams = lp(WRAP, WRAP).apply { rightMargin = dp(12) }
+            layoutParams = lp(WRAP, WRAP).apply { rightMargin = dp(10) }
         }
         setStatusBadge(badge, "OFF", Neon.DIM)
         row.addView(badge)
-        row.addView(makeSmallBtn(actionLabel, Kind.SECONDARY, onAction))
+
+        val actionBtn = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = Neon.serviceAction(this@MainActivity, actionAccent)
+            setPadding(dp(11), dp(8), dp(12), dp(8))
+            setOnClickListener { onAction() }
+            addView(ImageView(this@MainActivity).apply {
+                val icColor = if (actionAccent == Neon.VIOLET) Color.parseColor("#C4B5FD") else Neon.CYAN
+                setImageDrawable(IconDrawable(this@MainActivity, actionIcon, icColor, 14))
+                layoutParams = lp(dp(14), dp(14)).apply { rightMargin = dp(5) }
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = actionLabel
+                textSize = 12.5f
+                setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+                setTextColor(Color.WHITE)
+            })
+        }
+        row.addView(actionBtn)
         return row to badge
     }
 

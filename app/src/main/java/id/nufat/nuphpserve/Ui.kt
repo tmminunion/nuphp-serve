@@ -7,7 +7,9 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.Rect
@@ -26,22 +28,23 @@ fun Context.px(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toIn
 
 /** Palet + pembuat drawable untuk tema "neon / cyber". */
 object Neon {
-    val CYAN = Color.parseColor("#00F2FE")
-    val BLUE = Color.parseColor("#4FACFE")
-    val VIOLET = Color.parseColor("#A78BFA")
-    val GREEN = Color.parseColor("#34D399")
-    val RED = Color.parseColor("#FB7185")
+    val CYAN = Color.parseColor("#00F0FF")
+    val BLUE = Color.parseColor("#38A1FF")
+    val VIOLET = Color.parseColor("#A855F7")
+    val MAGENTA = Color.parseColor("#D946EF")
+    val GREEN = Color.parseColor("#34F599")
+    val RED = Color.parseColor("#FF4B64")
     val AMBER = Color.parseColor("#FBBF24")
 
-    val TEXT = Color.parseColor("#E6EDF7")
-    val MUTED = Color.parseColor("#7C8BA8")
-    val DIM = Color.parseColor("#4A5876")
+    val TEXT = Color.parseColor("#EEF4FF")
+    val MUTED = Color.parseColor("#8A9BBE")
+    val DIM = Color.parseColor("#546485")
 
-    val BG = Color.parseColor("#05070F")
-    val SURFACE = Color.parseColor("#0D1428")
-    val SURFACE_DEEP = Color.parseColor("#070B19")
+    val BG = Color.parseColor("#030612")
+    val SURFACE = Color.parseColor("#0C1734")
+    val SURFACE_DEEP = Color.parseColor("#070D21")
 
-    fun alpha(c: Int, a: Int): Int = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))
+    fun alpha(c: Int, a: Int): Int = Color.argb(a.coerceIn(0, 255), Color.red(c), Color.green(c), Color.blue(c))
 
     fun oval(color: Int): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
@@ -58,9 +61,9 @@ object Neon {
 
     /** Panel gelap tertanam (input, terminal, baris layanan). */
     fun panel(ctx: Context, radiusDp: Int = 12): GradientDrawable = GradientDrawable().apply {
-        setColor(alpha(SURFACE_DEEP, 240))
+        setColor(alpha(SURFACE_DEEP, 235))
         cornerRadius = ctx.px(radiusDp).toFloat()
-        setStroke(ctx.px(1), alpha(BLUE, 46))
+        setStroke(ctx.px(1), alpha(BLUE, 56))
     }
 
     /** Kartu kaca dengan garis tepi gradien. */
@@ -86,27 +89,60 @@ object Neon {
         }
     }
 
+    /** Kartu utama & services ber-chamfer 4 sudut dengan gradien kaca + glow neon + aksen sudut. */
     fun card(ctx: Context, active: Boolean, radiusDp: Int = 18): Drawable =
         if (active) {
             ChamferDrawable(
-                ctx, 22f, false, alpha(CYAN, 230), alpha(VIOLET, 170),
-                alpha(SURFACE, 244), glow = CYAN, glowAlpha = 70
+                ctx, 18f, true, alpha(CYAN, 235), alpha(BLUE, 210),
+                alpha(Color.parseColor("#0D1B3F"), 238), alpha(Color.parseColor("#070F26"), 244),
+                glow = BLUE, glowAlpha = 95, strokeDp = 1.35f, cornerAccent = true
             )
         } else {
             ChamferDrawable(
-                ctx, 18f, false, alpha(BLUE, 130), alpha(VIOLET, 60),
-                alpha(SURFACE, 240), glow = BLUE, glowAlpha = 30
+                ctx, 16f, true, alpha(CYAN, 200), alpha(VIOLET, 215),
+                alpha(Color.parseColor("#0A1636"), 234), alpha(Color.parseColor("#070D23"), 242),
+                glow = VIOLET, glowAlpha = 68, strokeDp = 1.25f, cornerAccent = true
             )
         }
 
     /** Isi transparan + garis tepi warna dengan sudut terpotong dan glow tipis. */
     fun chamferGhost(
         ctx: Context, color: Int, cutDp: Float, allCorners: Boolean = true,
-        fillA: Int = 28, strokeA: Int = 150, glowA: Int = 40
+        fillA: Int = 28, strokeA: Int = 165, glowA: Int = 50
     ): Drawable = ChamferDrawable(
-        ctx, cutDp, allCorners, alpha(color, strokeA), alpha(color, strokeA / 2),
-        alpha(color, fillA), glow = color, glowAlpha = glowA
+        ctx, cutDp, allCorners, alpha(color, strokeA), alpha(color, (strokeA * 0.6f).toInt()),
+        alpha(color, fillA), alpha(SURFACE_DEEP, 225), glow = color, glowAlpha = glowA
     )
+
+    /** Kapsul status RUNNING / STOPPED. */
+    fun statusPill(ctx: Context, running: Boolean): Drawable {
+        val c = if (running) GREEN else RED
+        val fTop = if (running) alpha(Color.parseColor("#0B3B28"), 225) else alpha(Color.parseColor("#3B0E1A"), 225)
+        val fBot = if (running) alpha(Color.parseColor("#062118"), 235) else alpha(Color.parseColor("#210811"), 235)
+        return PillGlowDrawable(ctx, c, fTop, fBot, glowAlpha = 95)
+    }
+
+    /** Kapsul tombol Switch biru-cyan. */
+    fun switchPill(ctx: Context): Drawable {
+        val content = PillGlowDrawable(
+            ctx, BLUE,
+            alpha(Color.parseColor("#112E63"), 235),
+            alpha(Color.parseColor("#091B3D"), 245),
+            glowAlpha = 80
+        )
+        return ripple(ctx, content, 20, alpha(CYAN, 70))
+    }
+
+    /** Tombol aksi pada baris Services (Open, Admin, Test). */
+    fun serviceAction(ctx: Context, accent: Int): Drawable {
+        val fillTop = if (accent == VIOLET) alpha(Color.parseColor("#241552"), 235) else alpha(Color.parseColor("#0D2A5E"), 235)
+        val fillBot = if (accent == VIOLET) alpha(Color.parseColor("#150D38"), 245) else alpha(Color.parseColor("#08193B"), 245)
+        val content = ChamferDrawable(
+            ctx, 8f, true, alpha(accent, 220), alpha(accent, 140),
+            fillTop, fillBot, glow = accent, glowAlpha = 68, strokeDp = 1.2f
+        )
+        return ripple(ctx, content, 10, alpha(accent, 80), 8f)
+    }
 
     fun ripple(ctx: Context, content: Drawable, radiusDp: Int, color: Int, cutDp: Float = 0f): Drawable {
         val mask: Drawable = if (cutDp > 0f) {
@@ -123,83 +159,133 @@ object Neon {
     /** Background + warna teks untuk satu gaya tombol. */
     fun button(ctx: Context, kind: Kind, radiusDp: Int): Pair<Drawable, Int> {
         val big = kind == Kind.PRIMARY || kind == Kind.STOP
-        val cut = if (big) 16f else (radiusDp * 0.55f).coerceAtLeast(5f)
+        val cut = if (big) 14f else (radiusDp * 0.55f).coerceAtLeast(6f)
         val content: Drawable
         val fg: Int
         when (kind) {
             Kind.PRIMARY -> {
                 content = ChamferDrawable(
-                    ctx, cut, true, alpha(Color.WHITE, 200), alpha(CYAN, 140),
-                    CYAN, BLUE, glow = CYAN, glowAlpha = 110
+                    ctx, cut, true, alpha(Color.WHITE, 210), alpha(CYAN, 160),
+                    CYAN, BLUE, glow = CYAN, glowAlpha = 110, verticalFill = false
                 )
                 fg = Color.parseColor("#02131A")
             }
             Kind.STOP -> {
-                content = ChamferDrawable(
-                    ctx, cut, true, Color.parseColor("#FFC2C9"), Color.parseColor("#FF5C70"),
-                    Color.parseColor("#FF4B5C"), Color.parseColor("#C8102E"),
-                    glow = Color.parseColor("#FF3B4E"), glowAlpha = 130
-                )
+                content = HeroButtonDrawable(ctx, isStop = true)
                 fg = Color.WHITE
             }
             Kind.SECONDARY -> {
-                content = chamferGhost(ctx, CYAN, cut, false, 28, 170, 36); fg = CYAN
+                content = chamferGhost(ctx, BLUE, cut, true, 34, 185, 48); fg = TEXT
             }
             Kind.SUCCESS -> {
-                content = chamferGhost(ctx, GREEN, cut, false, 30, 170, 36); fg = GREEN
+                content = chamferGhost(ctx, GREEN, cut, true, 32, 180, 44); fg = GREEN
             }
             Kind.DANGER -> {
-                content = chamferGhost(ctx, RED, cut, false, 26, 160, 36); fg = RED
+                content = chamferGhost(ctx, RED, cut, true, 28, 175, 44); fg = RED
             }
             Kind.NEUTRAL -> {
-                content = chamferGhost(ctx, Color.WHITE, cut, false, 14, 60, 0); fg = TEXT
+                content = chamferGhost(ctx, Color.WHITE, cut, true, 16, 75, 0); fg = TEXT
             }
         }
         val rip = if (big) alpha(Color.WHITE, 90) else alpha(fg, 70)
         return Pair(ripple(ctx, content, radiusDp, rip, cut), fg)
     }
 
-    /** Garis tipis gradien (pemisah). */
+    /** Garis tipis gradien neon (pemisah header). */
     fun hairline(): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(alpha(CYAN, 170), alpha(VIOLET, 90), Color.TRANSPARENT)
+        intArrayOf(alpha(BLUE, 40), alpha(CYAN, 190), alpha(VIOLET, 130), alpha(BLUE, 35))
     )
 }
 
-/** Latar: ruang gelap + grid tipis + cahaya cyan (kanan atas) & violet (kiri bawah). */
-class GridBackground(density: Float) : Drawable() {
-    private val step = 34f * density
+/** Latar cyber-futuristik: ruang gelap + ambient radial glows + streak neon diagonal bawah + grid tipis. */
+class GridBackground(private val density: Float) : Drawable() {
+    private val step = 36f * density
     private val gridPaint = Paint().apply {
         strokeWidth = 1f
-        color = Neon.alpha(Neon.BLUE, 16)
+        color = Neon.alpha(Neon.BLUE, 13)
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var glowA: RadialGradient? = null
-    private var glowB: RadialGradient? = null
+    private val streakPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private var glowTopCenter: RadialGradient? = null
+    private var glowMidLeft: RadialGradient? = null
+    private var glowMidRight: RadialGradient? = null
+    private var glowBotLeft: RadialGradient? = null
+    private var glowBotRight: RadialGradient? = null
+    private val streakLeft = Path()
+    private val streakRight = Path()
 
     override fun onBoundsChange(bounds: Rect) {
         val w = bounds.width().toFloat()
         val h = bounds.height().toFloat()
         if (w <= 0f || h <= 0f) {
-            glowA = null
-            glowB = null
+            glowTopCenter = null
             return
         }
-        glowA = RadialGradient(
-            w * 0.95f, 0f, w * 0.95f,
-            Neon.alpha(Neon.CYAN, 52), Color.TRANSPARENT, Shader.TileMode.CLAMP
+        glowTopCenter = RadialGradient(
+            w * 0.52f, h * 0.12f, w * 0.85f,
+            Neon.alpha(Color.parseColor("#0E4DA4"), 90), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
-        glowB = RadialGradient(
-            0f, h, w * 1.05f,
-            Neon.alpha(Neon.VIOLET, 46), Color.TRANSPARENT, Shader.TileMode.CLAMP
+        glowMidLeft = RadialGradient(
+            0f, h * 0.24f, w * 0.72f,
+            Neon.alpha(Neon.VIOLET, 72), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
+        glowMidRight = RadialGradient(
+            w, h * 0.28f, w * 0.78f,
+            Neon.alpha(Neon.CYAN, 88), Color.TRANSPARENT, Shader.TileMode.CLAMP
+        )
+        glowBotLeft = RadialGradient(
+            w * 0.08f, h * 0.88f, w * 0.75f,
+            Neon.alpha(Neon.CYAN, 78), Color.TRANSPARENT, Shader.TileMode.CLAMP
+        )
+        glowBotRight = RadialGradient(
+            w * 0.94f, h * 0.86f, w * 0.75f,
+            Neon.alpha(Neon.MAGENTA, 74), Color.TRANSPARENT, Shader.TileMode.CLAMP
+        )
+
+        // Diagonal cyan beam at bottom-left
+        streakLeft.reset()
+        streakLeft.moveTo(0f, h * 0.80f)
+        streakLeft.lineTo(w * 0.22f, h * 0.93f)
+        streakLeft.lineTo(w * 0.16f, h * 0.96f)
+        streakLeft.lineTo(0f, h * 0.86f)
+        streakLeft.close()
+
+        // Diagonal magenta/purple beam at bottom-right
+        streakRight.reset()
+        streakRight.moveTo(w, h * 0.79f)
+        streakRight.lineTo(w * 0.82f, h * 0.93f)
+        streakRight.lineTo(w * 0.88f, h * 0.96f)
+        streakRight.lineTo(w, h * 0.85f)
+        streakRight.close()
     }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
         canvas.drawColor(Neon.BG)
-        glowA?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
-        glowB?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
+        glowTopCenter?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
+        glowMidLeft?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
+        glowMidRight?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
+        glowBotLeft?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
+        glowBotRight?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
+
+        // Subtle diagonal neon streaks at bottom corners
+        if (!streakLeft.isEmpty) {
+            streakPaint.shader = LinearGradient(
+                0f, b.height() * 0.80f, b.width() * 0.22f, b.height() * 0.95f,
+                Neon.alpha(Neon.CYAN, 115), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            )
+            canvas.drawPath(streakLeft, streakPaint)
+        }
+        if (!streakRight.isEmpty) {
+            streakPaint.shader = LinearGradient(
+                b.width().toFloat(), b.height() * 0.79f, b.width() * 0.82f, b.height() * 0.95f,
+                Neon.alpha(Neon.MAGENTA, 120), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            )
+            canvas.drawPath(streakRight, streakPaint)
+        }
+
+        // Subtle tech grid
         var x = b.left.toFloat()
         while (x <= b.right) {
             canvas.drawLine(x, b.top.toFloat(), x, b.bottom.toFloat(), gridPaint)
