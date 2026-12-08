@@ -26,6 +26,8 @@
 
 - [x] **3.8 Tab CLI layar penuh (`v1.1.2`):** Tab dock baru "CLI" (Home · Projects · Code · CLI · Settings) berisi terminal layar penuh: output streaming + warna ANSI, stdin interaktif, Ctrl+C, riwayat (↑/↓), Tab-completion, built-in `ls/cd/cat/mkdir/touch/rm/pwd/echo/clear/history/help` (dikunci di folder project), plus `php`, `nu`, `artisan`, `spark`, `composer.phar`. Sesi bertahan saat pindah tab/rotasi; dock disembunyikan saat keyboard tampil. Kartu CLI lama di tab Code dihapus. *Belum diuji di HP.*
 
+- [x] **3.9 Settings dipecah (`v1.1.3`):** Tab Settings kini punya sub-tab terpisah: **Server** (port, auto-start, WakeLock), **PHP** (versi CLI, status php-cgi, daftar ekstensi; dicek otomatis saat dibuka), dan **Log** (layar penuh ala terminal, auto-scroll, Salin/Clear). *Belum diuji di HP.*
+
 - [ ] **3.4 Studio ala VS Code (`feat/code-editor`):** Explorer (buat/rename/hapus), tab + highlighting Ace offline, cari se-project, panel `php nu`/`artisan`/`spark`, tombol Preview. *Kode selesai, belum di-build & diuji di HP.*
 
 - [ ] **3.5 Polesan UI Studio:**

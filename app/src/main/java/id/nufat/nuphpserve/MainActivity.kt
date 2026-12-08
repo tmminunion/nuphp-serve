@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
 
     private val logListener: () -> Unit = {
         runOnUiThread {
-            tvLogs?.text = ServerLog.snapshot().ifEmpty { "No logs yet." }
+            updateLogView()
             refreshHeaderAndStats()
         }
     }
@@ -806,7 +806,68 @@ class MainActivity : AppCompatActivity() {
     // =========================================================================
     // TAB 3: SETTINGS
     // =========================================================================
+    private var settingsSub = 0 // 0=Server, 1=PHP, 2=Log
+    private var settingsBody: FrameLayout? = null
+    private var settingsChips: List<TextView> = emptyList()
+    private var logScroll: ScrollView? = null
+
+    /** Settings dipecah jadi 3 halaman terpisah: Server, PHP, Log (sub-tab di atas). */
     private fun buildSettingsPage(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(12), dp(4), dp(12), dp(8))
+        }
+        val names = listOf("Server", "PHP", "Log")
+        val chips = names.mapIndexed { i, n ->
+            TextView(this).apply {
+                text = n
+                gravity = Gravity.CENTER
+                textSize = 13f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                layoutParams = lp(0, WRAP, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }
+                setOnClickListener { showSettingsSub(i) }
+            }
+        }
+        chips.forEach { bar.addView(it) }
+        val body = FrameLayout(this).apply { layoutParams = lp(MATCH, 0, 1f) }
+        settingsBody = body
+        settingsChips = chips
+        root.addView(bar)
+        root.addView(body)
+        showSettingsSub(settingsSub)
+        return root
+    }
+
+    private fun showSettingsSub(i: Int) {
+        settingsSub = i
+        settingsChips.forEachIndexed { idx, c ->
+            val on = idx == i
+            c.setTextColor(if (on) Color.WHITE else Neon.MUTED)
+            c.background = Neon.ghost(this, if (on) Neon.CYAN else Neon.DIM, 10, if (on) 60 else 14, if (on) 200 else 70)
+        }
+        swAutoStart = null
+        swWakeLock = null
+        tvPhpInfo = null
+        tvLogs = null
+        logScroll = null
+        val page = when (i) {
+            0 -> buildSettingsServerPage()
+            1 -> buildSettingsPhpPage()
+            else -> buildSettingsLogPage()
+        }
+        val body = settingsBody ?: return
+        body.removeAllViews()
+        body.addView(page)
+        refreshAll()
+    }
+
+    // ---- Settings > Server
+    private fun buildSettingsServerPage(): View {
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = makePageColumn()
 
@@ -856,10 +917,32 @@ class MainActivity : AppCompatActivity() {
         cfg.addView(wakeRow.first)
         col.addView(cfg)
 
+        scroll.addView(col)
+        return scroll
+    }
+
+    // ---- Settings > PHP
+    private fun cgiInfo(): String {
+        if (!PhpRuntime.isCgiAvailable(this)) return "php-cgi : belum dibundel (WordPress, Laravel, CI4 butuh ini)"
+        return try {
+            val pb = ProcessBuilder(PhpRuntime.getCgiBinary(this).absolutePath, "-v").redirectErrorStream(true)
+            val proc = pb.start()
+            val first = proc.inputStream.bufferedReader().readLine() ?: ""
+            proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+            "php-cgi : " + first.ifEmpty { "siap" }
+        } catch (t: Throwable) {
+            "php-cgi : error " + t.message
+        }
+    }
+
+    private fun buildSettingsPhpPage(): View {
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
+        val col = makePageColumn()
+
         val phpCard = makeCard()
         phpCard.addView(sectionTitle("PHP Runtime"))
-        tvPhpInfo = TextView(this).apply {
-            text = "Tap Check to inspect PHP 8.3"
+        val info = TextView(this).apply {
+            text = "Memeriksa PHP..."
             textSize = 11.5f
             typeface = Typeface.MONOSPACE
             setTextColor(Neon.MUTED)
@@ -867,38 +950,85 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(12) }
         }
-        phpCard.addView(tvPhpInfo)
+        tvPhpInfo = info
+        phpCard.addView(info)
+        val check: () -> Unit = {
+            info.text = "Memeriksa PHP..."
+            Thread {
+                val v = PhpRuntime.getVersion(this@MainActivity)
+                val m = PhpRuntime.getLoadedModules(this@MainActivity)
+                val cgi = cgiInfo()
+                runOnUiThread { info.text = v + " (CLI)\n" + cgi + "\n\nExtensions (CLI):\n" + m }
+            }.start()
+        }
         phpCard.addView(makeButton("Check PHP", Kind.SECONDARY).apply {
             layoutParams = lp(MATCH, dp(48))
-            setOnClickListener {
-                tvPhpInfo?.text = "Checking..."
-                Thread {
-                    val v = PhpRuntime.getVersion(this@MainActivity)
-                    val m = PhpRuntime.getLoadedModules(this@MainActivity)
-                    runOnUiThread { tvPhpInfo?.text = "$v\n$m" }
-                }.start()
-            }
+            setOnClickListener { check() }
         })
         col.addView(phpCard)
 
-        val logCard = makeCard()
-        val lh = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        lh.addView(sectionTitle("Logs").apply { layoutParams = lp(0, WRAP, 1f) })
-        lh.addView(makeSmallBtn("Clear", Kind.NEUTRAL) { ServerLog.clear() })
-        logCard.addView(lh)
-        tvLogs = TextView(this).apply {
-            text = ServerLog.snapshot().ifEmpty { "No logs yet." }
+        scroll.addView(col)
+        check()
+        return scroll
+    }
+
+    // ---- Settings > Log (layar penuh ala terminal)
+    private fun buildSettingsLogPage(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#02050C"))
+            layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
+        }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#07101F"))
+            setPadding(dp(12), dp(6), dp(8), dp(6))
+        }
+        head.addView(TextView(this).apply {
+            text = "LOG SERVER"
             textSize = 11f
+            letterSpacing = 0.14f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            setTextColor(Neon.CYAN)
+            layoutParams = lp(0, WRAP, 1f)
+        })
+        head.addView(makeSmallBtn("Salin", Kind.SECONDARY) { copyText("Log", ServerLog.snapshot()) })
+        head.addView(spaceH(6))
+        head.addView(makeSmallBtn("Clear", Kind.NEUTRAL) { ServerLog.clear() })
+        root.addView(head)
+        root.addView(View(this).apply {
+            setBackgroundColor(Neon.alpha(Neon.CYAN, 70))
+            layoutParams = lp(MATCH, dp(1))
+        })
+
+        val sc = ScrollView(this).apply {
+            isFillViewport = true
+            layoutParams = lp(MATCH, 0, 1f)
+        }
+        val tv = TextView(this).apply {
+            text = ServerLog.snapshot().ifEmpty { "No logs yet." }
+            textSize = 11.5f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.parseColor("#9BE7EF"))
-            background = Neon.panel(this@MainActivity, 12)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setTextIsSelectable(true)
         }
-        logCard.addView(tvLogs)
-        col.addView(logCard)
+        sc.addView(tv)
+        root.addView(sc)
+        tvLogs = tv
+        logScroll = sc
+        sc.postDelayed({ sc.scrollTo(0, tv.height) }, 60)
+        return root
+    }
 
-        scroll.addView(col)
-        return scroll
+    /** Perbarui tampilan log; ikut menggulir ke bawah hanya jika user sedang di dasar. */
+    private fun updateLogView() {
+        val t = tvLogs ?: return
+        val sc = logScroll
+        val near = sc == null || sc.scrollY + sc.height >= t.height - dp(60)
+        t.text = ServerLog.snapshot().ifEmpty { "No logs yet." }
+        if (near && sc != null) sc.postDelayed({ sc.scrollTo(0, t.height) }, 50)
     }
 
     // =========================================================================
@@ -912,7 +1042,7 @@ class MainActivity : AppCompatActivity() {
             4 -> {
                 swAutoStart?.setChecked(ServerPrefs.isAutoStartEnabled(this))
                 swWakeLock?.setChecked(ServerPrefs.isWakeLockEnabled(this))
-                tvLogs?.text = ServerLog.snapshot().ifEmpty { "No logs yet." }
+                updateLogView()
             }
         }
     }
