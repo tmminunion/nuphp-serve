@@ -31,7 +31,7 @@ jobs:
 
       - name: Download sources & Build static php-cgi 8.3 ARM64
         env:
-          EXTS: "bcmath,calendar,ctype,curl,dom,exif,fileinfo,filter,gd,iconv,mbstring,mysqlnd,openssl,pdo,pdo_mysql,pdo_sqlite,phar,posix,session,simplexml,sockets,sqlite3,tokenizer,xml,xmlreader,xmlwriter,zip,zlib"
+          EXTS: "bcmath,calendar,ctype,curl,dom,exif,fileinfo,filter,gd,iconv,mbstring,mysqlnd,openssl,pdo,pdo_mysql,pdo_sqlite,phar,posix,session,simplexml,sockets,sqlite3,tokenizer,xml,xmlreader,xmlwriter,zip,zlib,intl,sodium,ftp"
         run: |
           ./spc download --with-php=8.3 --for-extensions="$EXTS" --prefer-pre-built
           ./spc build "$EXTS" --build-cgi
@@ -52,6 +52,6 @@ jobs:
           else
             gh release create "$TAG" php-8.3-cgi-linux-aarch64.tar.gz \
               --title "Static PHP 8.3 CGI ARM64 (libphpcgi.so)" \
-              --notes "Statically linked PHP 8.3 CGI SAPI binary for Android ARM64 (WordPress, NuPHP, Laravel, CodeIgniter 4)." \
+              --notes "Statically linked PHP 8.3 CGI SAPI binary for Android ARM64 (WordPress, NuPHP, Laravel, CodeIgniter 4, CakePHP, Symfony, Yii2, Slim)." \
               -R "${{ github.repository }}"
           fi
