@@ -10,12 +10,23 @@ object DatabaseManager {
 
     fun getActiveDbFile(context: Context): File {
         val projDir = ProjectManager.getActiveProjectDir(context)
-        val dbDir = File(projDir, "core/database").apply { if (!exists()) mkdirs() }
-        val dbFile = File(dbDir, "database.sqlite")
-        if (!dbFile.exists()) {
-            initDefaultNuPhpDb(dbFile)
+        // Auto-detect standard SQLite locations: NuPHP, Laravel, CodeIgniter 4, Native PHP
+        val candidates = listOf(
+            File(projDir, "core/database/database.sqlite"),
+            File(projDir, "database/database.sqlite"),
+            File(projDir, "writable/database.sqlite"),
+            File(projDir, "database.sqlite")
+        )
+        for (c in candidates) {
+            if (c.exists() && c.isFile) return c
         }
-        return dbFile
+        val fallback = if (File(projDir, "core").isDirectory) {
+            File(projDir, "core/database/database.sqlite")
+        } else {
+            File(projDir, "database.sqlite")
+        }
+        initDefaultNuPhpDb(fallback)
+        return fallback
     }
 
     fun initDefaultNuPhpDb(dbFile: File) {

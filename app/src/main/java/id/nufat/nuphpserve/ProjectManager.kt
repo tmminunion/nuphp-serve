@@ -114,6 +114,54 @@ NUPHP=3.1.1
         }
     }
 
+    fun createNativePhpProject(context: Context, rawName: String): Pair<Boolean, String> {
+        val slug = sanitizeSlug(rawName)
+        val targetDir = getProjectDir(context, slug)
+        if (!targetDir.exists()) targetDir.mkdirs()
+        return try {
+            val dbFile = File(targetDir, "database.sqlite")
+            if (!dbFile.exists()) DatabaseManager.initDefaultNuPhpDb(dbFile)
+
+            File(targetDir, "index.php").writeText(
+                """<?php
+${'$'}now = date('Y-m-d H:i:s');
+?><!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$slug — Native PHP</title>
+<style>body{font-family:system-ui,sans-serif;background:#0b1120;color:#f1f5f9;padding:24px;max-width:680px;margin:auto}a{color:#38bdf8}</style>
+</head>
+<body>
+  <h1 style="color:#38bdf8;">🐘 $slug (Native PHP)</h1>
+  <p>PHP <?= PHP_VERSION ?> • <?= ${'$'}now ?> WIB</p>
+  <p><a href="/api.php">Test JSON API</a> • <a href="/_admin/db">SQLite DB</a> • <a href="/_admin/ws">WebSocket</a></p>
+</body>
+</html>
+"""
+            )
+            File(targetDir, "api.php").writeText(
+                """<?php
+header('Content-Type: application/json');
+echo json_encode(['ok' => true, 'project' => '$slug', 'mode' => 'native-php', 'php' => PHP_VERSION]);
+"""
+            )
+            ServerPrefs.setActiveProject(context, slug)
+            ServerLog.add("Project Native PHP dibuat & aktif: $slug")
+            true to slug
+        } catch (t: Throwable) {
+            false to (t.message ?: "Error")
+        }
+    }
+
+    fun detectFramework(projectDir: File): String = when {
+        File(projectDir, "artisan").isFile && File(projectDir, "public/index.php").isFile -> "Laravel"
+        File(projectDir, "spark").isFile && File(projectDir, "public/index.php").isFile -> "CodeIgniter 4"
+        File(projectDir, "nu").isFile && File(projectDir, "core/Connection.php").isFile -> "NuPHP"
+        File(projectDir, "wp-config.php").isFile || File(projectDir, "wp-login.php").isFile -> "WordPress"
+        else -> "Native PHP"
+    }
+
     fun deleteProject(context: Context, slug: String): Boolean {
         val clean = sanitizeSlug(slug)
         val dir = getProjectDir(context, clean)

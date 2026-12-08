@@ -17,7 +17,8 @@
 - [x] **2.4 `DatabaseManager.kt` & `WebSocketHub.kt`:** SQLite DB Manager + Adminer UI (`/_admin/db`) & Native RFC 6455 WebSocket Server (`ws://IP:8080/ws/<room>`).
 
 ## Phase 3: UI Modern Play-Store Ready (Done)
-- [x] **3.1 4 Menu Home (`MainActivity.kt`):** Home (Laragon/XAMPP-style control panel + 3 baris modul ringkas + 4 tombol pill `Web`/`Auth`/`DB`/`WS`), Projects (`+ New NuPHP`, `Import ZIP`, `Export ZIP`), Code & CLI (`php nu` + In-App Code Editor), & Settings; dilengkapi `WindowInsetsCompat` anti-overlap status bar & gesture bar (`v1.0.2`).
+- [x] **3.1 4 Menu Home (`MainActivity.kt`):** Home (Laragon/XAMPP-style control panel + 3 baris modul ringkas + 4 tombol pill `Web`/`Auth`/`DB`/`WS`), Projects (`+ New Project` pilihan NuPHP / Native PHP, `Import ZIP` untuk Laravel/CodeIgniter 4/WordPress, `Export ZIP`, & auto-detect badge framework), Code & CLI (`php nu`/`artisan`/`spark` + In-App Code Editor), & Settings; dilengkapi `WindowInsetsCompat` anti-overlap status bar & gesture bar (`v1.0.2–v1.0.3`).
+- [x] **3.2 Multi-Framework Auto-Detect (`v1.0.3`):** Auto-detect web root (`public/index.php` untuk Laravel & CodeIgniter 4 vs root `index.php` untuk NuPHP & Native PHP) + auto-detect SQLite DB (`core/database/database.sqlite`, `database/database.sqlite`, `writable/database.sqlite`, `database.sqlite`).
 
 ## Phase 4: Verifikasi Perangkat & Rilis Google Play Store
 - [ ] **4.1 Uji Live di Android 16 (OPPO):** Buat project NuPHP baru → buka `http://127.0.0.1:8080/` → verifikasi routing `Routes.php`, Eloquent SQLite CRUD, CLI `php nu`, DB Manager, dan WebSocket.

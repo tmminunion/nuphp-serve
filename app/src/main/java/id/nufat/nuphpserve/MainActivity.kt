@@ -355,7 +355,7 @@ class MainActivity : AppCompatActivity() {
             lp.bottomMargin = dp(12)
             layoutParams = lp
         }
-        bar.addView(makeButton("+ New NuPHP", "#10B981", "#052E16").apply {
+        bar.addView(makeButton("+ New Project", "#10B981", "#052E16").apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { showCreateProjectDialog() }
         })
@@ -394,9 +394,10 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, 0, 0, dp(10))
             }
+            val fw = ProjectManager.detectFramework(dir)
             top.addView(TextView(this).apply {
-                text = dir.name
-                textSize = 15f
+                text = "${dir.name}  ·  $fw"
+                textSize = 14f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.WHITE)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -449,30 +450,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCreateProjectDialog() {
-        val et = EditText(this).apply {
-            hint = "project-name"
-            setText("app-baru")
-        }
-        val wrap = LinearLayout(this).apply {
-            setPadding(dp(18), dp(12), dp(18), dp(4))
-            addView(et, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
+        val options = arrayOf(
+            "NuPHP v3.1 (Starter + Auth + SQLite)",
+            "Native PHP (Blank + SQLite)"
+        )
         AlertDialog.Builder(this)
-            .setTitle("New NuPHP Project")
-            .setView(wrap)
-            .setPositiveButton("Create") { _, _ ->
-                val raw = et.text.toString().trim()
-                if (raw.isEmpty()) return@setPositiveButton
-                Toast.makeText(this, "Creating...", Toast.LENGTH_SHORT).show()
-                Thread {
-                    val (ok, msg) = ProjectManager.createNuPhpProject(this, raw)
-                    runOnUiThread {
-                        Toast.makeText(this, if (ok) "Ready: $msg" else "Error: $msg", Toast.LENGTH_SHORT).show()
-                        refreshAll()
+            .setTitle("Pilih Template Project")
+            .setItems(options) { _, which ->
+                val isNuPhp = (which == 0)
+                val et = EditText(this).apply {
+                    hint = "project-name"
+                    setText(if (isNuPhp) "nuphp-app" else "native-app")
+                }
+                val wrap = LinearLayout(this).apply {
+                    setPadding(dp(18), dp(12), dp(18), dp(4))
+                    addView(et, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                }
+                AlertDialog.Builder(this)
+                    .setTitle(if (isNuPhp) "New NuPHP Project" else "New Native PHP Project")
+                    .setView(wrap)
+                    .setPositiveButton("Create") { _, _ ->
+                        val raw = et.text.toString().trim()
+                        if (raw.isEmpty()) return@setPositiveButton
+                        Toast.makeText(this, "Creating...", Toast.LENGTH_SHORT).show()
+                        Thread {
+                            val (ok, msg) = if (isNuPhp) {
+                                ProjectManager.createNuPhpProject(this, raw)
+                            } else {
+                                ProjectManager.createNativePhpProject(this, raw)
+                            }
+                            runOnUiThread {
+                                Toast.makeText(this, if (ok) "Ready: $msg" else "Error: $msg", Toast.LENGTH_SHORT).show()
+                                refreshAll()
+                            }
+                        }.start()
                     }
-                }.start()
+                    .setNegativeButton("Cancel", null)
+                    .show()
             }
-            .setNegativeButton("Cancel", null)
             .show()
     }
 

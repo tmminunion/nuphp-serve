@@ -364,29 +364,32 @@ class NuHttpServerService : Service() {
             }
         }
 
-        // 2. Active NuPHP Project Routing (with Front-Controller Rewrite)
+        // 2. Active Project Routing (Auto-detect public/ for Laravel & CodeIgniter 4, or root for NuPHP & Native PHP)
         val projectDir = ProjectManager.getActiveProjectDir(this)
+        val publicDir = File(projectDir, "public")
+        val webRoot = if (File(publicDir, "index.php").isFile) publicDir else projectDir
+
         val cleanRel = path.trimStart('/')
         if (cleanRel.contains("..") || isProtectedPath(cleanRel)) {
             return jsonResponse("403 Forbidden", """{"ok":false,"error":"Akses ditolak"}""")
         }
 
-        // Check static file or direct .php file inside projectDir (and public_html/)
+        // Check static file or direct .php file inside webRoot (and public_html/)
         if (cleanRel.isNotEmpty()) {
-            val directFile = resolveSafeFile(projectDir, cleanRel)
+            val directFile = resolveSafeFile(webRoot, cleanRel)
                 ?: resolveSafeFile(File(projectDir, "public_html"), cleanRel)
             if (directFile != null && directFile.isFile) {
                 if (!directFile.name.lowercase().endsWith(".php")) {
                     return HttpResponse("200 OK", guessMimeType(directFile.name), directFile.readBytes())
                 }
-                return runPhp(projectDir, directFile, method, rawTarget, "/$cleanRel", query, reqContentType, hostHeader, cookieHeader, userAgent, remoteAddr, bodyBytes)
+                return runPhp(webRoot, directFile, method, rawTarget, "/$cleanRel", query, reqContentType, hostHeader, cookieHeader, userAgent, remoteAddr, bodyBytes)
             }
         }
 
-        // Front-Controller Rewrite -> <activeProject>/index.php (replaces Apache .htaccess!)
-        val frontController = File(projectDir, "index.php")
+        // Front-Controller Rewrite -> <webRoot>/index.php (replaces Apache .htaccess for NuPHP, Laravel, CI4, etc.)
+        val frontController = File(webRoot, "index.php")
         if (frontController.exists() && frontController.isFile) {
-            return runPhp(projectDir, frontController, method, rawTarget, "/index.php", query, reqContentType, hostHeader, cookieHeader, userAgent, remoteAddr, bodyBytes)
+            return runPhp(webRoot, frontController, method, rawTarget, "/index.php", query, reqContentType, hostHeader, cookieHeader, userAgent, remoteAddr, bodyBytes)
         }
 
         return jsonResponse("404 Not Found", """{"ok":false,"error":"index.php tidak ditemukan di project aktif"}""")
