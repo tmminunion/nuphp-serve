@@ -21,6 +21,17 @@ object PhpRuntime {
     fun getPhpBinary(context: Context): File =
         File(context.applicationInfo.nativeLibraryDir, "libphp.so")
 
+    private const val CGI_NAME = "libphpcgi.so"
+
+    /** Biner php-cgi (SAPI CGI). Berbeda dengan CLI, SAPI ini mengirim header (Location, Set-Cookie, dst). */
+    fun getCgiBinary(context: Context): File =
+        File(context.applicationInfo.nativeLibraryDir, CGI_NAME)
+
+    fun isCgiAvailable(context: Context): Boolean {
+        val bin = getCgiBinary(context)
+        return bin.exists() && bin.canExecute()
+    }
+
     fun isAvailable(context: Context): Boolean {
         val bin = getPhpBinary(context)
         return bin.exists() && bin.canExecute()
@@ -86,6 +97,128 @@ object PhpRuntime {
             out.ifEmpty { "(Selesai tanpa output, exit=${proc.exitValue()})" }
         } catch (t: Throwable) {
             "CLI Error: ${t.message}"
+        }
+    }
+
+    /**
+     * Jalankan skrip lewat php-cgi: semua header HTTP, cookie, redirect, multipart/upload,
+     * PATH_INFO ditangani PHP sendiri seperti di Apache/Nginx.
+     */
+    fun executeCgi(
+        context: Context,
+        scriptFile: File,
+        docRoot: File,
+        method: String,
+        requestUri: String,
+        scriptName: String,
+        pathInfo: String,
+        queryString: String,
+        headers: Map<String, String>,
+        serverName: String,
+        serverPort: Int,
+        remoteAddr: String,
+        bodyBytes: ByteArray
+    ): PhpResult {
+        val bin = getCgiBinary(context)
+        val tmpDir = File(context.cacheDir, "php_tmp").apply { if (!exists()) mkdirs() }
+        val sessDir = File(context.cacheDir, "php_sessions").apply { if (!exists()) mkdirs() }
+        return try {
+            val pb = ProcessBuilder(
+                bin.absolutePath,
+                "-d", "cgi.force_redirect=0",
+                "-d", "display_errors=1",
+                "-d", "html_errors=0",
+                "-d", "sys_temp_dir=${tmpDir.absolutePath}",
+                "-d", "session.save_path=${sessDir.absolutePath}",
+                "-d", "date.timezone=Asia/Jakarta",
+                "-d", "memory_limit=256M",
+                "-d", "upload_max_filesize=64M",
+                "-d", "post_max_size=64M",
+                "-d", "max_execution_time=60"
+            )
+            pb.directory(scriptFile.parentFile ?: docRoot)
+            val env = pb.environment()
+            env["GATEWAY_INTERFACE"] = "CGI/1.1"
+            env["REDIRECT_STATUS"] = "200"
+            env["SERVER_SOFTWARE"] = "NuPHP-Serve/1.1 (Android)"
+            env["SERVER_PROTOCOL"] = "HTTP/1.1"
+            env["SERVER_NAME"] = serverName
+            env["SERVER_PORT"] = serverPort.toString()
+            env["REQUEST_METHOD"] = method
+            env["REQUEST_URI"] = requestUri
+            env["SCRIPT_FILENAME"] = scriptFile.absolutePath
+            env["SCRIPT_NAME"] = scriptName
+            env["PHP_SELF"] = scriptName + pathInfo
+            env["DOCUMENT_ROOT"] = docRoot.absolutePath
+            env["QUERY_STRING"] = queryString
+            env["REMOTE_ADDR"] = remoteAddr
+            env["REMOTE_PORT"] = "50000"
+            env["CONTENT_LENGTH"] = bodyBytes.size.toString()
+            env["TMPDIR"] = tmpDir.absolutePath
+            if (pathInfo.isNotEmpty()) {
+                env["PATH_INFO"] = pathInfo
+                env["PATH_TRANSLATED"] = docRoot.absolutePath + pathInfo
+            }
+            for ((k, v) in headers) {
+                val lk = k.lowercase()
+                when (lk) {
+                    "content-type" -> env["CONTENT_TYPE"] = v
+                    "content-length" -> {}
+                    else -> env["HTTP_" + k.uppercase().replace('-', '_')] = v
+                }
+            }
+
+            val proc = pb.start()
+            Thread {
+                try {
+                    proc.outputStream.use { if (bodyBytes.isNotEmpty()) it.write(bodyBytes) }
+                } catch (_: Throwable) {}
+            }.start()
+
+            val stdout = ByteArrayOutputStream()
+            val stderr = ByteArrayOutputStream()
+            val tOut = Thread { proc.inputStream.copyTo(stdout) }.apply { start() }
+            val tErr = Thread { proc.errorStream.copyTo(stderr) }.apply { start() }
+
+            if (!proc.waitFor(65, TimeUnit.SECONDS)) {
+                proc.destroyForcibly()
+                return PhpResult(504, "Gateway Timeout", "text/plain; charset=utf-8", emptyList(), "PHP script timeout (>60s)".toByteArray())
+            }
+            tOut.join(2000)
+            tErr.join(2000)
+
+            val raw = stdout.toByteArray()
+            var sep = indexOfBytes(raw, "\r\n\r\n".toByteArray())
+            var sepLen = 4
+            if (sep < 0) {
+                sep = indexOfBytes(raw, "\n\n".toByteArray())
+                sepLen = 2
+            }
+            if (sep < 0) {
+                val txt = (String(raw, Charsets.UTF_8) + "\n" + stderr.toString("UTF-8")).trim()
+                return PhpResult(500, "Internal Server Error", "text/plain; charset=utf-8", emptyList(), txt.toByteArray())
+            }
+
+            var status = 200
+            var ctype = "text/html; charset=UTF-8"
+            val extra = mutableListOf<Pair<String, String>>()
+            for (line in String(raw, 0, sep, Charsets.UTF_8).lines()) {
+                val i = line.indexOf(':')
+                if (i <= 0) continue
+                val k = line.substring(0, i).trim()
+                val v = line.substring(i + 1).trim()
+                when {
+                    k.equals("status", true) -> status = v.split(' ').firstOrNull()?.toIntOrNull() ?: 200
+                    k.equals("content-type", true) -> ctype = v
+                    k.equals("content-length", true) || k.equals("transfer-encoding", true) ||
+                        k.equals("connection", true) -> {}
+                    else -> extra.add(k to v)
+                }
+            }
+            if (status == 200 && extra.any { it.first.equals("location", true) }) status = 302
+            PhpResult(status, statusTextFor(status), ctype, extra, raw.copyOfRange(sep + sepLen, raw.size))
+        } catch (t: Throwable) {
+            PhpResult(500, "Internal Server Error", "text/plain; charset=utf-8", emptyList(), "PHP Error: ${t.message}".toByteArray())
         }
     }
 
@@ -226,14 +359,25 @@ object PhpRuntime {
         201 -> "Created"
         204 -> "No Content"
         301 -> "Moved Permanently"
+        206 -> "Partial Content"
         302 -> "Found"
         303 -> "See Other"
+        304 -> "Not Modified"
+        307 -> "Temporary Redirect"
+        308 -> "Permanent Redirect"
         400 -> "Bad Request"
         401 -> "Unauthorized"
         403 -> "Forbidden"
         404 -> "Not Found"
         405 -> "Method Not Allowed"
+        409 -> "Conflict"
+        413 -> "Payload Too Large"
+        419 -> "Page Expired"
+        422 -> "Unprocessable Entity"
+        429 -> "Too Many Requests"
         500 -> "Internal Server Error"
+        502 -> "Bad Gateway"
+        503 -> "Service Unavailable"
         504 -> "Gateway Timeout"
         else -> "OK"
     }

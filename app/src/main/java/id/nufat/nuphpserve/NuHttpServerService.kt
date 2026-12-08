@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -229,6 +230,7 @@ class NuHttpServerService : Service() {
             var upgradeHeader = ""
             var wsKeyHeader = ""
             var originHeader = ""
+            val allHeaders = LinkedHashMap<String, String>()
 
             while (true) {
                 val line = readHttpLine(input) ?: break
@@ -237,6 +239,7 @@ class NuHttpServerService : Service() {
                 if (colon > 0) {
                     val k = line.substring(0, colon).trim().lowercase()
                     val v = line.substring(colon + 1).trim()
+                    allHeaders[k] = if (allHeaders.containsKey(k)) allHeaders[k] + ", " + v else v
                     when (k) {
                         "content-length" -> contentLength = v.toIntOrNull() ?: 0
                         "content-type" -> reqContentType = v
@@ -256,7 +259,7 @@ class NuHttpServerService : Service() {
                 return
             }
 
-            val bodyBytes = if (contentLength > 0 && contentLength <= 4 * 1024 * 1024) {
+            val bodyBytes = if (contentLength > 0 && contentLength <= 64 * 1024 * 1024) {
                 val out = ByteArray(contentLength)
                 var readTotal = 0
                 while (readTotal < contentLength) {
@@ -289,7 +292,8 @@ class NuHttpServerService : Service() {
                 cookieHeader = cookieHeader,
                 userAgent = userAgent,
                 remoteAddr = remoteAddr,
-                bodyBytes = bodyBytes
+                bodyBytes = bodyBytes,
+                headers = allHeaders
             )
 
             if (method == "GET" && !path.startsWith("/_")) resp = withLiveReload(resp)
@@ -349,7 +353,8 @@ class NuHttpServerService : Service() {
         cookieHeader: String,
         userAgent: String,
         remoteAddr: String,
-        bodyBytes: ByteArray
+        bodyBytes: ByteArray,
+        headers: Map<String, String>
     ): HttpResponse {
         if (method == "OPTIONS") return jsonResponse("200 OK", """{"ok":true}""")
 
@@ -400,67 +405,115 @@ class NuHttpServerService : Service() {
 
         // 2. Active Project Routing (Auto-detect public/ for Laravel & CodeIgniter 4, or root for NuPHP & Native PHP)
         val projectDir = ProjectManager.getActiveProjectDir(this)
-        val publicDir = File(projectDir, "public")
-        val webRoot = if (File(publicDir, "index.php").isFile) publicDir else projectDir
+        // Web root: public (Laravel, CI4, Symfony, Slim), webroot (CakePHP), web (Yii2), dll.
+        val webRoot = listOf("public", "webroot", "web", "public_html", "www", "htdocs")
+            .map { File(projectDir, it) }
+            .firstOrNull { File(it, "index.php").isFile } ?: projectDir
 
         // Normalisasi dulu agar "/./.env" atau "//vendor" tidak lolos
-        val segments = path.split('/').filter { it.isNotEmpty() && it != "." }
+        val segments = Uri.decode(path).split('/').filter { it.isNotEmpty() && it != "." }
         val cleanRel = segments.joinToString("/")
-        if (cleanRel.contains("..") || isProtectedPath(cleanRel)) {
+        if (cleanRel.contains("..") || (cleanRel.isNotEmpty() && isProtectedPath(cleanRel))) {
             return jsonResponse("403 Forbidden", """{"ok":false,"error":"Akses ditolak"}""")
         }
 
-        // Check static file or direct .php file inside webRoot (and public_html/)
-        if (cleanRel.isNotEmpty()) {
-            val directFile = resolveSafeFile(webRoot, cleanRel)
-                ?: resolveSafeFile(File(projectDir, "public_html"), cleanRel)
-            if (directFile != null && directFile.isFile) {
-                if (!directFile.name.lowercase().endsWith(".php")) {
-                    return HttpResponse("200 OK", guessMimeType(directFile.name), directFile.readBytes())
+        // Cari file nyata. Mendukung PATH_INFO ("/index.php/halaman"), folder -> index.php/index.html
+        for (root in listOf(webRoot, File(projectDir, "public_html"))) {
+            if (!root.isDirectory) continue
+            for (n in segments.size downTo 1) {
+                val cand = File(root, segments.subList(0, n).joinToString("/"))
+                if (!isInside(root, cand)) break
+                if (cand.isFile) {
+                    val scriptName = "/" + segments.subList(0, n).joinToString("/")
+                    val info = if (n < segments.size) "/" + segments.subList(n, segments.size).joinToString("/") else ""
+                    if (cand.name.lowercase().endsWith(".php")) {
+                        return runPhp(root, cand, method, rawTarget, scriptName, info, query, headers, remoteAddr, bodyBytes)
+                    }
+                    if (n == segments.size) {
+                        return HttpResponse("200 OK", guessMimeType(cand.name), cand.readBytes())
+                    }
+                    break
                 }
-                return runPhp(webRoot, directFile, method, rawTarget, "/$cleanRel", query, reqContentType, hostHeader, cookieHeader, userAgent, remoteAddr, bodyBytes)
+                if (cand.isDirectory && n == segments.size) {
+                    if (!path.endsWith("/")) {
+                        val loc = path + "/" + (if (query.isNotEmpty()) "?$query" else "")
+                        return HttpResponse("301 Moved Permanently", "text/html; charset=utf-8", ByteArray(0), listOf("Location" to loc))
+                    }
+                    val idxPhp = File(cand, "index.php")
+                    if (idxPhp.isFile) {
+                        return runPhp(root, idxPhp, method, rawTarget, "/$cleanRel/index.php", "", query, headers, remoteAddr, bodyBytes)
+                    }
+                    val idxHtml = File(cand, "index.html")
+                    if (idxHtml.isFile) return HttpResponse("200 OK", guessMimeType(idxHtml.name), idxHtml.readBytes())
+                }
             }
         }
 
-        // Front-Controller Rewrite -> <webRoot>/index.php (replaces Apache .htaccess for NuPHP, Laravel, CI4, etc.)
+        // Front-Controller Rewrite -> <webRoot>/index.php (pengganti .htaccess untuk NuPHP, Laravel, CI4, WordPress, dll.)
         val frontController = File(webRoot, "index.php")
-        if (frontController.exists() && frontController.isFile) {
-            return runPhp(webRoot, frontController, method, rawTarget, "/index.php", query, reqContentType, hostHeader, cookieHeader, userAgent, remoteAddr, bodyBytes)
+        if (frontController.isFile) {
+            return runPhp(webRoot, frontController, method, rawTarget, "/index.php", "", query, headers, remoteAddr, bodyBytes)
         }
+        val rootHtml = File(webRoot, "index.html")
+        if (rootHtml.isFile) return HttpResponse("200 OK", guessMimeType(rootHtml.name), rootHtml.readBytes())
 
         return jsonResponse("404 Not Found", """{"ok":false,"error":"index.php tidak ditemukan di project aktif"}""")
     }
 
+    private fun isInside(root: File, f: File): Boolean = try {
+        val r = root.canonicalPath
+        val c = f.canonicalPath
+        c == r || c.startsWith(r + File.separator)
+    } catch (_: Throwable) { false }
+
     private fun runPhp(
-        projectDir: File,
+        docRoot: File,
         scriptFile: File,
         method: String,
         rawTarget: String,
         scriptName: String,
+        pathInfo: String,
         query: String,
-        reqContentType: String,
-        hostHeader: String,
-        cookieHeader: String,
-        userAgent: String,
+        headers: Map<String, String>,
         remoteAddr: String,
         bodyBytes: ByteArray
     ): HttpResponse {
         ServerLog.add("$method $rawTarget")
-        val res = PhpRuntime.executeScript(
-            context = this,
-            scriptFile = scriptFile,
-            docRoot = projectDir,
-            method = method,
-            requestUri = rawTarget,
-            scriptName = scriptName,
-            queryString = query,
-            contentType = reqContentType,
-            remoteAddr = remoteAddr,
-            hostHeader = hostHeader,
-            cookieHeader = cookieHeader,
-            userAgent = userAgent,
-            bodyBytes = bodyBytes
-        )
+        val host = headers["host"] ?: "127.0.0.1:$currentPort"
+        val res = if (PhpRuntime.isCgiAvailable(this)) {
+            PhpRuntime.executeCgi(
+                context = this,
+                scriptFile = scriptFile,
+                docRoot = docRoot,
+                method = method,
+                requestUri = rawTarget,
+                scriptName = scriptName,
+                pathInfo = pathInfo,
+                queryString = query,
+                headers = headers,
+                serverName = host.substringBeforeLast(':', host),
+                serverPort = host.substringAfterLast(':', "").toIntOrNull() ?: currentPort,
+                remoteAddr = remoteAddr,
+                bodyBytes = bodyBytes
+            )
+        } else {
+            // Cadangan: PHP CLI + shim (header/cookie tidak terkirim; dipakai jika libphpcgi.so belum dibundel)
+            PhpRuntime.executeScript(
+                context = this,
+                scriptFile = scriptFile,
+                docRoot = docRoot,
+                method = method,
+                requestUri = rawTarget,
+                scriptName = if (pathInfo.isEmpty()) scriptName else scriptName + pathInfo,
+                queryString = query,
+                contentType = headers["content-type"] ?: "application/x-www-form-urlencoded",
+                remoteAddr = remoteAddr,
+                hostHeader = host,
+                cookieHeader = headers["cookie"] ?: "",
+                userAgent = headers["user-agent"] ?: "NuPHPServe/1.0",
+                bodyBytes = bodyBytes
+            )
+        }
         return HttpResponse("${res.statusCode} ${res.statusText}", res.contentType, res.body, res.extraHeaders)
     }
 
@@ -492,6 +545,16 @@ class NuHttpServerService : Service() {
         "jpg", "jpeg" -> "image/jpeg"
         "webp" -> "image/webp"
         "ico" -> "image/x-icon"
+        "gif" -> "image/gif"
+        "txt", "log" -> "text/plain; charset=utf-8"
+        "xml" -> "application/xml; charset=utf-8"
+        "pdf" -> "application/pdf"
+        "map" -> "application/json"
+        "mp4" -> "video/mp4"
+        "mp3" -> "audio/mpeg"
+        "eot" -> "application/vnd.ms-fontobject"
+        "otf" -> "font/otf"
+        "avif" -> "image/avif"
         "woff2" -> "font/woff2"
         "woff" -> "font/woff"
         "ttf" -> "font/ttf"

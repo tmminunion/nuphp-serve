@@ -89,29 +89,32 @@ object Neon {
         }
     }
 
-    /** Kartu utama & services ber-chamfer 4 sudut dengan gradien kaca + glow neon + aksen sudut. */
+    /** Kartu utama & services ber-chamfer 4 sudut dengan gradien kaca emboss + glow neon + aksen sudut. */
     fun card(ctx: Context, active: Boolean, radiusDp: Int = 18): Drawable =
         if (active) {
             ChamferDrawable(
                 ctx, 18f, true, alpha(CYAN, 235), alpha(BLUE, 210),
-                alpha(Color.parseColor("#0D1B3F"), 238), alpha(Color.parseColor("#070F26"), 244),
-                glow = BLUE, glowAlpha = 95, strokeDp = 1.35f, cornerAccent = true
+                alpha(Color.parseColor("#132656"), 238), alpha(Color.parseColor("#060D21"), 246),
+                glow = BLUE, glowAlpha = 105, strokeDp = 1.35f, cornerAccent = true,
+                emboss = true, glassSheen = true
             )
         } else {
             ChamferDrawable(
-                ctx, 16f, true, alpha(CYAN, 200), alpha(VIOLET, 215),
-                alpha(Color.parseColor("#0A1636"), 234), alpha(Color.parseColor("#070D23"), 242),
-                glow = VIOLET, glowAlpha = 68, strokeDp = 1.25f, cornerAccent = true
+                ctx, 16f, true, alpha(CYAN, 205), alpha(VIOLET, 220),
+                alpha(Color.parseColor("#10204A"), 234), alpha(Color.parseColor("#060C1E"), 244),
+                glow = VIOLET, glowAlpha = 74, strokeDp = 1.25f, cornerAccent = true,
+                emboss = true, glassSheen = true
             )
         }
 
-    /** Isi transparan + garis tepi warna dengan sudut terpotong dan glow tipis. */
+    /** Isi transparan + garis tepi warna dengan sudut terpotong, emboss, dan glow. */
     fun chamferGhost(
         ctx: Context, color: Int, cutDp: Float, allCorners: Boolean = true,
-        fillA: Int = 28, strokeA: Int = 165, glowA: Int = 50
+        fillA: Int = 34, strokeA: Int = 175, glowA: Int = 55
     ): Drawable = ChamferDrawable(
-        ctx, cutDp, allCorners, alpha(color, strokeA), alpha(color, (strokeA * 0.6f).toInt()),
-        alpha(color, fillA), alpha(SURFACE_DEEP, 225), glow = color, glowAlpha = glowA
+        ctx, cutDp, allCorners, alpha(color, strokeA), alpha(color, (strokeA * 0.55f).toInt()),
+        alpha(color, fillA), alpha(Color.parseColor("#050A1A"), 238),
+        glow = color, glowAlpha = glowA, emboss = true, glassSheen = true
     )
 
     /** Kapsul status RUNNING / STOPPED. */
@@ -133,13 +136,14 @@ object Neon {
         return ripple(ctx, content, 20, alpha(CYAN, 70))
     }
 
-    /** Tombol aksi pada baris Services (Open, Admin, Test). */
+    /** Tombol aksi pada baris Services (Open, Admin, Test) dengan 3D emboss. */
     fun serviceAction(ctx: Context, accent: Int): Drawable {
-        val fillTop = if (accent == VIOLET) alpha(Color.parseColor("#241552"), 235) else alpha(Color.parseColor("#0D2A5E"), 235)
-        val fillBot = if (accent == VIOLET) alpha(Color.parseColor("#150D38"), 245) else alpha(Color.parseColor("#08193B"), 245)
+        val fillTop = if (accent == VIOLET) alpha(Color.parseColor("#321D70"), 240) else alpha(Color.parseColor("#133A7D"), 240)
+        val fillBot = if (accent == VIOLET) alpha(Color.parseColor("#140B34"), 248) else alpha(Color.parseColor("#071533"), 248)
         val content = ChamferDrawable(
-            ctx, 8f, true, alpha(accent, 220), alpha(accent, 140),
-            fillTop, fillBot, glow = accent, glowAlpha = 68, strokeDp = 1.2f
+            ctx, 8f, true, alpha(accent, 230), alpha(accent, 145),
+            fillTop, fillBot, glow = accent, glowAlpha = 72, strokeDp = 1.2f,
+            emboss = true, glassSheen = true
         )
         return ripple(ctx, content, 10, alpha(accent, 80), 8f)
     }
@@ -198,12 +202,12 @@ object Neon {
     )
 }
 
-/** Latar cyber-futuristik: ruang gelap + ambient radial glows + streak neon diagonal bawah + grid tipis. */
+/** Latar cyber-futuristik modern: ruang gelap + ambient radial glows + streak neon diagonal + subtle dot-grid. */
 class GridBackground(private val density: Float) : Drawable() {
-    private val step = 36f * density
-    private val gridPaint = Paint().apply {
-        strokeWidth = 1f
-        color = Neon.alpha(Neon.BLUE, 13)
+    private val step = 28f * density
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Neon.alpha(Neon.BLUE, 28)
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val streakPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -223,27 +227,26 @@ class GridBackground(private val density: Float) : Drawable() {
             return
         }
         glowTopCenter = RadialGradient(
-            w * 0.52f, h * 0.12f, w * 0.85f,
-            Neon.alpha(Color.parseColor("#0E4DA4"), 90), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            w * 0.50f, h * 0.14f, w * 0.88f,
+            Neon.alpha(Color.parseColor("#0F4FA8"), 102), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
         glowMidLeft = RadialGradient(
-            0f, h * 0.24f, w * 0.72f,
-            Neon.alpha(Neon.VIOLET, 72), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            0f, h * 0.26f, w * 0.72f,
+            Neon.alpha(Neon.VIOLET, 76), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
         glowMidRight = RadialGradient(
             w, h * 0.28f, w * 0.78f,
-            Neon.alpha(Neon.CYAN, 88), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            Neon.alpha(Neon.CYAN, 94), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
         glowBotLeft = RadialGradient(
             w * 0.08f, h * 0.88f, w * 0.75f,
-            Neon.alpha(Neon.CYAN, 78), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            Neon.alpha(Neon.CYAN, 84), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
         glowBotRight = RadialGradient(
             w * 0.94f, h * 0.86f, w * 0.75f,
-            Neon.alpha(Neon.MAGENTA, 74), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            Neon.alpha(Neon.MAGENTA, 78), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
 
-        // Diagonal cyan beam at bottom-left
         streakLeft.reset()
         streakLeft.moveTo(0f, h * 0.80f)
         streakLeft.lineTo(w * 0.22f, h * 0.93f)
@@ -251,7 +254,6 @@ class GridBackground(private val density: Float) : Drawable() {
         streakLeft.lineTo(0f, h * 0.86f)
         streakLeft.close()
 
-        // Diagonal magenta/purple beam at bottom-right
         streakRight.reset()
         streakRight.moveTo(w, h * 0.79f)
         streakRight.lineTo(w * 0.82f, h * 0.93f)
@@ -269,31 +271,30 @@ class GridBackground(private val density: Float) : Drawable() {
         glowBotLeft?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
         glowBotRight?.let { glowPaint.shader = it; canvas.drawRect(b, glowPaint) }
 
-        // Subtle diagonal neon streaks at bottom corners
         if (!streakLeft.isEmpty) {
             streakPaint.shader = LinearGradient(
                 0f, b.height() * 0.80f, b.width() * 0.22f, b.height() * 0.95f,
-                Neon.alpha(Neon.CYAN, 115), Color.TRANSPARENT, Shader.TileMode.CLAMP
+                Neon.alpha(Neon.CYAN, 118), Color.TRANSPARENT, Shader.TileMode.CLAMP
             )
             canvas.drawPath(streakLeft, streakPaint)
         }
         if (!streakRight.isEmpty) {
             streakPaint.shader = LinearGradient(
                 b.width().toFloat(), b.height() * 0.79f, b.width() * 0.82f, b.height() * 0.95f,
-                Neon.alpha(Neon.MAGENTA, 120), Color.TRANSPARENT, Shader.TileMode.CLAMP
+                Neon.alpha(Neon.MAGENTA, 122), Color.TRANSPARENT, Shader.TileMode.CLAMP
             )
             canvas.drawPath(streakRight, streakPaint)
         }
 
-        // Subtle tech grid
-        var x = b.left.toFloat()
-        while (x <= b.right) {
-            canvas.drawLine(x, b.top.toFloat(), x, b.bottom.toFloat(), gridPaint)
-            x += step
-        }
-        var y = b.top.toFloat()
-        while (y <= b.bottom) {
-            canvas.drawLine(b.left.toFloat(), y, b.right.toFloat(), y, gridPaint)
+        // Subtle modern dot-matrix mesh
+        val dotR = 0.85f * density
+        var y = b.top.toFloat() + step * 0.5f
+        while (y < b.bottom) {
+            var x = b.left.toFloat() + step * 0.5f
+            while (x < b.right) {
+                canvas.drawCircle(x, y, dotR, dotPaint)
+                x += step
+            }
             y += step
         }
     }

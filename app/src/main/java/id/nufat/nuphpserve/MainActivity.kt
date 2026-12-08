@@ -208,6 +208,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 22f
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setTextColor(Color.WHITE)
+            setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), Neon.alpha(Neon.CYAN, 110))
         })
         titleCol.addView(TextView(this).apply {
             text = "Powerful • Fast • Secure"
@@ -303,9 +304,10 @@ class MainActivity : AppCompatActivity() {
             n.label.setTypeface(Typeface.create("sans-serif-medium", if (on) Typeface.BOLD else Typeface.NORMAL))
             n.box.background = if (on) {
                 ChamferDrawable(
-                    this, 13f, true, Color.parseColor("#7CF8FF"), Neon.VIOLET,
-                    Color.parseColor("#184E94"), Color.parseColor("#0E2252"),
-                    glow = Neon.CYAN, glowAlpha = 110, strokeDp = 1.4f
+                    this, 13f, true, Color.parseColor("#8CFAFF"), Neon.VIOLET,
+                    Color.parseColor("#1D5EB0"), Color.parseColor("#0C1E4B"),
+                    glow = Neon.CYAN, glowAlpha = 120, strokeDp = 1.45f,
+                    emboss = true, glassSheen = true
                 )
             } else null
         }
@@ -366,6 +368,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 21f
             setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
             setTextColor(Color.WHITE)
+            setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), Neon.alpha(Color.BLACK, 180))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = lp(0, WRAP, 1f).apply { rightMargin = dp(10) }
@@ -439,6 +442,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
             setTextColor(Color.WHITE)
             letterSpacing = 0.02f
+            setShadowLayer(dp(3).toFloat(), 0f, dp(2).toFloat(), Neon.alpha(Color.BLACK, 170))
         }
         btnMasterToggle = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1085,6 +1089,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 19f
             setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
             setTextColor(Color.WHITE)
+            setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), Neon.alpha(Color.BLACK, 170))
         })
     }
 
@@ -1160,9 +1165,9 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = ChamferDrawable(
-                this@MainActivity, 10f, true, Neon.alpha(Neon.BLUE, 130), Neon.alpha(Neon.VIOLET, 80),
-                Neon.alpha(Color.parseColor("#0B1633"), 240), Neon.alpha(Color.parseColor("#070E24"), 246),
-                glow = Neon.BLUE, glowAlpha = 26, strokeDp = 1.1f
+                this@MainActivity, 10f, true, Neon.alpha(Neon.BLUE, 145), Neon.alpha(Neon.VIOLET, 95),
+                Neon.alpha(Color.parseColor("#11214A"), 238), Neon.alpha(Color.parseColor("#060C1F"), 248),
+                glow = Neon.BLUE, glowAlpha = 34, strokeDp = 1.15f, emboss = true, glassSheen = true
             )
             setPadding(dp(12), dp(11), dp(12), dp(11))
             layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(10) }
