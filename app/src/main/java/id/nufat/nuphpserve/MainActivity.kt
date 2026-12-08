@@ -451,36 +451,43 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCreateProjectDialog() {
         val options = arrayOf(
-            "NuPHP v3.1 (Starter + Auth + SQLite)",
-            "Native PHP (Blank + SQLite)"
+            "NuPHP v3.1 (Offline · Auth + SQLite)",
+            "Native PHP (Offline · Blank + SQLite)",
+            "WordPress + SQLite (Online 1-Klik)"
         )
         AlertDialog.Builder(this)
-            .setTitle("Pilih Template Project")
+            .setTitle("New Project")
             .setItems(options) { _, which ->
-                val isNuPhp = (which == 0)
+                val defaultName = when (which) {
+                    0 -> "nuphp-app"
+                    1 -> "native-app"
+                    else -> "my-wordpress"
+                }
                 val et = EditText(this).apply {
                     hint = "project-name"
-                    setText(if (isNuPhp) "nuphp-app" else "native-app")
+                    setText(defaultName)
                 }
                 val wrap = LinearLayout(this).apply {
                     setPadding(dp(18), dp(12), dp(18), dp(4))
                     addView(et, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 }
                 AlertDialog.Builder(this)
-                    .setTitle(if (isNuPhp) "New NuPHP Project" else "New Native PHP Project")
+                    .setTitle(options[which])
                     .setView(wrap)
                     .setPositiveButton("Create") { _, _ ->
                         val raw = et.text.toString().trim()
                         if (raw.isEmpty()) return@setPositiveButton
-                        Toast.makeText(this, "Creating...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, if (which == 2) "Downloading WordPress + SQLite..." else "Creating...", Toast.LENGTH_LONG).show()
                         Thread {
-                            val (ok, msg) = if (isNuPhp) {
-                                ProjectManager.createNuPhpProject(this, raw)
-                            } else {
-                                ProjectManager.createNativePhpProject(this, raw)
+                            val (ok, msg) = when (which) {
+                                0 -> ProjectManager.createNuPhpProject(this, raw)
+                                1 -> ProjectManager.createNativePhpProject(this, raw)
+                                else -> ProjectManager.createWordPressSqliteProject(this, raw) { step ->
+                                    runOnUiThread { Toast.makeText(this, step, Toast.LENGTH_SHORT).show() }
+                                }
                             }
                             runOnUiThread {
-                                Toast.makeText(this, if (ok) "Ready: $msg" else "Error: $msg", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this, if (ok) "Ready: $msg" else "Error: $msg", Toast.LENGTH_LONG).show()
                                 refreshAll()
                             }
                         }.start()

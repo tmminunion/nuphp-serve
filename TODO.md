@@ -18,7 +18,8 @@
 
 ## Phase 3: UI Modern Play-Store Ready (Done)
 - [x] **3.1 4 Menu Home (`MainActivity.kt`):** Home (Laragon/XAMPP-style control panel + 3 baris modul ringkas + 4 tombol pill `Web`/`Auth`/`DB`/`WS`), Projects (`+ New Project` pilihan NuPHP / Native PHP, `Import ZIP` untuk Laravel/CodeIgniter 4/WordPress, `Export ZIP`, & auto-detect badge framework), Code & CLI (`php nu`/`artisan`/`spark` + In-App Code Editor), & Settings; dilengkapi `WindowInsetsCompat` anti-overlap status bar & gesture bar (`v1.0.2–v1.0.3`).
-- [x] **3.2 Multi-Framework Auto-Detect (`v1.0.3`):** Auto-detect web root (`public/index.php` untuk Laravel & CodeIgniter 4 vs root `index.php` untuk NuPHP & Native PHP) + auto-detect SQLite DB (`core/database/database.sqlite`, `database/database.sqlite`, `writable/database.sqlite`, `database.sqlite`).
+- [x] **3.2 Multi-Framework Auto-Detect (`v1.0.3`):** Auto-detect web root (`public/index.php` untuk Laravel & CodeIgniter 4 vs root `index.php` untuk NuPHP & Native PHP) + auto-detect SQLite DB (`core/database/database.sqlite`, `database/database.sqlite`, `writable/database.sqlite`, `wp-content/database/.ht.sqlite`, `database.sqlite`).
+- [x] **3.3 1-Klik Installer WordPress + Official SQLite (`v1.1.0`):** Download on-demand dari `wordpress.org/latest.zip` + plugin resmi `sqlite-database-integration` (0 byte nambah APK!), auto-konfigurasi `wp-content/db.php` & `wp-config.php` dengan salt unik.
 
 ## Phase 4: Verifikasi Perangkat & Rilis Google Play Store
 - [ ] **4.1 Uji Live di Android 16 (OPPO):** Buat project NuPHP baru → buka `http://127.0.0.1:8080/` → verifikasi routing `Routes.php`, Eloquent SQLite CRUD, CLI `php nu`, DB Manager, dan WebSocket.

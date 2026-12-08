@@ -10,11 +10,12 @@ object DatabaseManager {
 
     fun getActiveDbFile(context: Context): File {
         val projDir = ProjectManager.getActiveProjectDir(context)
-        // Auto-detect standard SQLite locations: NuPHP, Laravel, CodeIgniter 4, Native PHP
+        // Auto-detect standard SQLite locations: NuPHP, Laravel, CodeIgniter 4, WordPress, Native PHP
         val candidates = listOf(
             File(projDir, "core/database/database.sqlite"),
             File(projDir, "database/database.sqlite"),
             File(projDir, "writable/database.sqlite"),
+            File(projDir, "wp-content/database/.ht.sqlite"),
             File(projDir, "database.sqlite")
         )
         for (c in candidates) {
