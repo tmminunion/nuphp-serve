@@ -575,19 +575,19 @@ class MainActivity : AppCompatActivity() {
 
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                background = Neon.card(this@MainActivity, isAct)
+                background = Neon.projectCard(this@MainActivity, isAct)
                 layoutParams = lp(MATCH, WRAP).apply { bottomMargin = dp(12) }
             }
 
-            // Accent strip (neon when active)
+            // Accent strip (emerald-cyan neon when active)
             card.addView(View(this).apply {
                 background = if (isAct) {
                     GradientDrawable(
-                        GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Neon.CYAN, Neon.VIOLET)
+                        GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Neon.GREEN, Neon.CYAN)
                     ).apply { cornerRadius = dp(2).toFloat() }
                 } else {
                     GradientDrawable().apply {
-                        setColor(Neon.alpha(Neon.BLUE, 60))
+                        setColor(Neon.alpha(Neon.BLUE, 50))
                         cornerRadius = dp(2).toFloat()
                     }
                 }

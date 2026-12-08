@@ -107,6 +107,24 @@ object Neon {
             )
         }
 
+    /** Kartu daftar project: warna emerald-teal menyala untuk project aktif, dark slate untuk project idle. */
+    fun projectCard(ctx: Context, active: Boolean): Drawable =
+        if (active) {
+            ChamferDrawable(
+                ctx, 16f, true, alpha(GREEN, 240), alpha(CYAN, 215),
+                alpha(Color.parseColor("#0E453B"), 240), alpha(Color.parseColor("#061B24"), 248),
+                glow = GREEN, glowAlpha = 105, strokeDp = 1.45f, cornerAccent = true,
+                emboss = true, glassSheen = true
+            )
+        } else {
+            ChamferDrawable(
+                ctx, 14f, true, alpha(BLUE, 105), alpha(VIOLET, 80),
+                alpha(Color.parseColor("#0B142C"), 232), alpha(Color.parseColor("#050A18"), 244),
+                glow = BLUE, glowAlpha = 24, strokeDp = 1.1f, cornerAccent = false,
+                emboss = true, glassSheen = true
+            )
+        }
+
     /** Isi transparan + garis tepi warna dengan sudut terpotong, emboss, dan glow. */
     fun chamferGhost(
         ctx: Context, color: Int, cutDp: Float, allCorners: Boolean = true,
