@@ -31,6 +31,8 @@
   - [ ] Tab dengan tombol tutup lebih besar
   - [ ] Tema terang (menyusul)
 
+- [ ] **3.6 Pengamanan server (wajib sebelum rilis):** `/_admin` & `/_api` hanya loopback + cek Host/Origin tanpa CORS; blokir file tersembunyi & database setelah normalisasi path. *Perlu diuji di HP; merge ke `main` setelah lolos.*
+
 ## Phase 4: Verifikasi Perangkat & Rilis Google Play Store
 - [ ] **4.1 Uji Live di Android 16 (OPPO):** Buat project NuPHP baru → buka `http://127.0.0.1:8080/` → verifikasi routing `Routes.php`, Eloquent SQLite CRUD, CLI `php nu`, DB Manager, dan WebSocket.
 - [ ] **4.2 Aset & Kepatuhan Play Console:** Icon 512×512, Feature Graphic 1024×500, 4+ screenshot, Privacy Policy URL, deklarasi Foreground Service `specialUse`, dan upload `.aab` ke track Internal/Closed Testing.

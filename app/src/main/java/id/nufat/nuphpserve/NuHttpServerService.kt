@@ -228,6 +228,7 @@ class NuHttpServerService : Service() {
             var userAgent = "NuPHPServe/1.0"
             var upgradeHeader = ""
             var wsKeyHeader = ""
+            var originHeader = ""
 
             while (true) {
                 val line = readHttpLine(input) ?: break
@@ -240,6 +241,7 @@ class NuHttpServerService : Service() {
                         "content-length" -> contentLength = v.toIntOrNull() ?: 0
                         "content-type" -> reqContentType = v
                         "host" -> hostHeader = v
+                        "origin" -> originHeader = v
                         "cookie" -> cookieHeader = v
                         "user-agent" -> userAgent = v
                         "upgrade" -> upgradeHeader = v.lowercase()
@@ -269,7 +271,15 @@ class NuHttpServerService : Service() {
 
             totalRequests++
             val remoteAddr = s.inetAddress?.hostAddress ?: "127.0.0.1"
-            var resp = routeRequest(
+            // Panel admin & API bawaan: hanya dari HP ini, same-origin
+            val isAdmin = path.startsWith("/_api/") || path.startsWith("/_admin/")
+            val hostName = hostHeader.substringBeforeLast(':').lowercase()
+            val adminAllowed = s.inetAddress?.isLoopbackAddress == true &&
+                (hostName == "127.0.0.1" || hostName == "localhost" || hostName == "[::1]") &&
+                (originHeader.isEmpty() || originHeader.equals("http://$hostHeader", ignoreCase = true))
+            var resp = if (isAdmin && !adminAllowed) jsonResponse(
+                "403 Forbidden", """{"ok":false,"error":"Hanya bisa diakses dari HP ini (127.0.0.1)"}"""
+            ) else routeRequest(
                 method = method,
                 rawTarget = rawTarget,
                 path = path,
@@ -288,9 +298,11 @@ class NuHttpServerService : Service() {
                 append("HTTP/1.1 ${resp.status}\r\n")
                 append("Server: NuPHP-Serve/1.0.0\r\n")
                 append("Content-Type: ${resp.contentType}\r\n")
-                append("Access-Control-Allow-Origin: *\r\n")
-                append("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n")
-                append("Access-Control-Allow-Headers: Content-Type, Authorization\r\n")
+                if (!isAdmin) {
+                    append("Access-Control-Allow-Origin: *\r\n")
+                    append("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n")
+                    append("Access-Control-Allow-Headers: Content-Type, Authorization\r\n")
+                }
                 for ((hk, hv) in resp.extraHeaders) {
                     append("$hk: $hv\r\n")
                 }
@@ -391,7 +403,9 @@ class NuHttpServerService : Service() {
         val publicDir = File(projectDir, "public")
         val webRoot = if (File(publicDir, "index.php").isFile) publicDir else projectDir
 
-        val cleanRel = path.trimStart('/')
+        // Normalisasi dulu agar "/./.env" atau "//vendor" tidak lolos
+        val segments = path.split('/').filter { it.isNotEmpty() && it != "." }
+        val cleanRel = segments.joinToString("/")
         if (cleanRel.contains("..") || isProtectedPath(cleanRel)) {
             return jsonResponse("403 Forbidden", """{"ok":false,"error":"Akses ditolak"}""")
         }
@@ -451,9 +465,12 @@ class NuHttpServerService : Service() {
     }
 
     private fun isProtectedPath(rel: String): Boolean {
-        val low = rel.lowercase()
-        return low == ".env" || low.startsWith(".env.") || low.endsWith(".htaccess") ||
-            low.endsWith(".sqlite") || low.endsWith(".db") || low.startsWith("vendor/") || low.startsWith(".git/")
+        val parts = rel.lowercase().split('/')
+        // file/folder tersembunyi di level mana pun (.env, .git, .htaccess)
+        if (parts.any { it.startsWith(".") && it != ".well-known" }) return true
+        if (parts.first() == "vendor") return true
+        val name = parts.last()
+        return listOf(".sqlite", ".sqlite3", ".db", "-journal", "-wal", "-shm").any { name.endsWith(it) }
     }
 
     private fun resolveSafeFile(root: File, rel: String): File? {
