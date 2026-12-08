@@ -1,0 +1,24 @@
+# TODO — NuPHP Serve (`~/nuphp-serve`)
+
+> **Target:** Aplikasi Android Standalone Webserver + **NuPHP (`v3.0.9`)** + **SQLite DB Manager** + **WebSocket Server** siap rilis **Google Play Store** (`id.nufat.nuphpserve`).
+
+---
+
+## Phase 1: Fondasi Proyek & CI Pipeline (Done)
+- [x] **1.1 Inisiasi Folder & Dokumen Arsitektur:** Buat `~/nuphp-serve/PLAN.md` & `~/nuphp-serve/TODO.md`, verifikasi kompatibilitas `nufat/nuphp` (`v3.1.1`, PHP `^8.1–8.4`, `core/Connection.php` native SQLite).
+- [x] **1.1B Pembersihan Repo Starter `nufatID/nuPHP` (`v3.1.1`):** Hapus 1.935 file aset Argon/FontAwesome, MVC/views bekas proyek lama, & database 5,67 MB → menyusut 98% dari **17,58 MB menjadi 339 KB**, default `.env.example` ke `DB_DRIVER=sqlite` + Basic User Auth (`/login`, `/register`, `/dashboard`, `/logout`) + Eloquent + Guzzle/JWT/PHPMailer/Monolog.
+- [x] **1.2 Setup Struktur Gradle & GitHub Repo:** Repo `tmminunion/nuphp-serve`, `id.nufat.nuphpserve` (`minSdk = 24`, `targetSdk = 35`), `AndroidManifest.xml` 100% Play-Safe, & keystore permanen `~/.nuphpserve-keys/nuphpserve-release.p12` (SHA-256 `17:4E:E3:23:...`).
+- [x] **1.3 GitHub Actions CI (`build-playstore.yml`):** Bundel PHP 8.3.32 ARM64 (`libphp.so`), bangun `assets/nuphp_starter.zip` dari `nufatID/nuPHP v3.1.1` + `vendor/`, build Signed APK (Telegram) & Signed AAB (Play Console).
+
+## Phase 2: Mesin Core Standalone (Done)
+- [x] **2.1 `PhpRuntime.kt`:** Runner CGI `libphp.so` (anti-SIGSYS Android 16, dukungan penuh session/cookie/redirect) + runner CLI **`php nu`**.
+- [x] **2.2 `ProjectManager.kt`:** Multi-project manager (`filesDir/projects/`), ekstrak instan `nuphp_starter.zip`, auto-tulis `.env` `DB_DRIVER=sqlite`, & Export ZIP via Android SAF.
+- [x] **2.3 `NuHttpServerService.kt` & `BootReceiver.kt`:** Foreground Service (`specialUse`) + `WakeLock`/`WifiLock`, static file server, **Front-Controller Rewrite** otomatis ke `index.php` (pengganti `.htaccess`), & route `/_admin/db`, `/_admin/ws`, `/_api/*`.
+- [x] **2.4 `DatabaseManager.kt` & `WebSocketHub.kt`:** SQLite DB Manager + Adminer UI (`/_admin/db`) & Native RFC 6455 WebSocket Server (`ws://IP:8080/ws/<room>`).
+
+## Phase 3: UI Modern Play-Store Ready (Done)
+- [x] **3.1 4 Menu Home (`MainActivity.kt`):** Home (Server Switch, 2x2 Stats, Quick Launch), Projects (1-klik buat project NuPHP offline + Export ZIP), Code & CLI (`php nu` + In-App Code Editor), & Settings (Port, Auto-Start, WakeLock, PHP Info, Live Logs).
+
+## Phase 4: Verifikasi Perangkat & Rilis Google Play Store
+- [ ] **4.1 Uji Live di Android 16 (OPPO):** Buat project NuPHP baru → buka `http://127.0.0.1:8080/` → verifikasi routing `Routes.php`, Eloquent SQLite CRUD, CLI `php nu`, DB Manager, dan WebSocket.
+- [ ] **4.2 Aset & Kepatuhan Play Console:** Icon 512×512, Feature Graphic 1024×500, 4+ screenshot, Privacy Policy URL, deklarasi Foreground Service `specialUse`, dan upload `.aab` ke track Internal/Closed Testing.

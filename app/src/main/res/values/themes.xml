@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.NuPHPServe" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#00F2FE</item>
+        <item name="colorPrimaryVariant">#4FACFE</item>
+        <item name="colorSecondary">#10B981</item>
+        <item name="android:statusBarColor">#090D16</item>
+        <item name="android:navigationBarColor">#090D16</item>
+    </style>
+</resources>
