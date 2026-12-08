@@ -10,7 +10,7 @@ button{background:none;border:0;color:#E2E8F0;padding:10px 12px;white-space:nowr
 #tree{position:absolute;inset:0 20% 0 0;overflow:auto;background:#111827;z-index:20;display:none}
 #tree div{padding:10px;border-bottom:1px solid #1E293B}
 </style>
-<div class="bar" id="top"><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bm">A−</button><button id="bp">A+</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bR">Preview</button></div>
+<div class="bar" id="top"><button id="bH">← Home</button><button id="bF">☰ File</button><button id="bS">Simpan</button><button id="bN">+ Baru</button><button id="bQ">Cari</button><button id="bW">Wrap</button><button id="bm">A−</button><button id="bp">A+</button><button id="bG">Cari semua</button><button id="bT">Terminal</button><button id="bR">Preview</button></div>
 <div class="bar" id="tabs"></div>
 <div id="main"><div id="ed"></div><div id="tree"></div></div>
 <div id="term" style="display:none;flex:none;height:35%;flex-direction:column;border-top:1px solid #334155">
@@ -50,6 +50,7 @@ function list(d){dir=d;const box=$('tree');box.textContent='';const row=(n,f)=>{
 function hasDirty(){return tabs.some(t=>t.dirty)}
 $('bF').onclick=()=>{const b=$('tree');if(b.style.display==='block')b.style.display='none';else{list(dir);b.style.display='block'}};
 $('bS').onclick=save;
+$('bH').onclick=()=>{if(!hasDirty()||confirm('Ada perubahan belum disimpan. Keluar?'))Android.home()};
 $('bN').onclick=()=>{const n=prompt('File baru (akhiri dengan / untuk folder)',dir?dir+'/':'');if(!n)return;const e=Android.create(n);if(e)return alert(e);n.endsWith('/')?list(dir):openFile(n)};
 $('bQ').onclick=()=>ed.execCommand('find');
 $('bW').onclick=()=>{wrap=!wrap;store('wrap',wrap?1:0);tabs.forEach(t=>t.s.setUseWrapMode(wrap))};

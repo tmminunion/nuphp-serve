@@ -72,6 +72,10 @@ class EditorActivity : AppCompatActivity() {
         try { block(); "" } catch (t: Throwable) { t.message ?: "Gagal" }
 
     inner class Bridge {
+        @JavascriptInterface fun home() {
+            runOnUiThread { finish() }
+        }
+
         @JavascriptInterface fun initial(): String = intent.getStringExtra("open") ?: ""
 
         @JavascriptInterface fun list(rel: String): String {
