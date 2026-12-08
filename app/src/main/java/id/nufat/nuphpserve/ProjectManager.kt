@@ -235,7 +235,22 @@ echo json_encode(['ok' => true, 'project' => '$slug', 'mode' => 'native-php', 'p
         File(projectDir, "spark").isFile && File(projectDir, "public/index.php").isFile -> "CodeIgniter 4"
         File(projectDir, "nu").isFile && File(projectDir, "core/Connection.php").isFile -> "NuPHP"
         File(projectDir, "wp-config.php").isFile || File(projectDir, "wp-login.php").isFile -> "WordPress"
-        else -> "Native PHP"
+        else -> detectComposerFramework(projectDir)
+    }
+
+    /** Deteksi framework Composer lain (Symfony, Slim, CakePHP, Yii2, Laminas, Flight) lewat composer.json. */
+    private fun detectComposerFramework(projectDir: File): String {
+        val cj = File(projectDir, "composer.json")
+        val txt = if (cj.isFile) runCatching { cj.readText().lowercase() }.getOrDefault("") else ""
+        return when {
+            "cakephp/cakephp" in txt -> "CakePHP"
+            "yiisoft/yii2" in txt -> "Yii 2"
+            "laminas/laminas-mvc" in txt -> "Laminas"
+            "flightphp/core" in txt -> "Flight"
+            "slim/slim" in txt -> "Slim"
+            "symfony/framework-bundle" in txt || "symfony/flex" in txt -> "Symfony"
+            else -> "Native PHP"
+        }
     }
 
     fun deleteProject(context: Context, slug: String): Boolean {

@@ -1137,6 +1137,8 @@ class MainActivity : AppCompatActivity() {
             "nuphp" in s -> Neon.CYAN
             "laravel" in s -> Neon.RED
             "codeigniter" in s -> Neon.AMBER
+            "symfony" in s || "laminas" in s -> Neon.GREEN
+            "slim" in s || "flight" in s || "cakephp" in s || "yii" in s -> Neon.AMBER
             "native" in s -> Neon.VIOLET
             else -> Neon.MUTED
         }

@@ -22,6 +22,8 @@
 - [x] **3.3 1-Klik Installer WordPress + Official SQLite (`v1.1.0`):** Download on-demand dari `wordpress.org/latest.zip` + plugin resmi `sqlite-database-integration` (0 byte nambah APK!), auto-konfigurasi `wp-content/db.php` & `wp-config.php` dengan salt unik.
 - [x] **3.3B Cyber-Neon Home UI Polish (`photo_6600`):** Logo ribbon N 3D, kapsul status `RUNNING`/`STOPPED` bercahaya, kartu chamfer 4 sudut dengan corner accent & ambient glow, rak server 3D perspektif, kubus 3D isometrik proyek, tombol kapsul `⇄ Switch`, baris URL + `Tap to copy` sebaris, tombol hero heksagonal ujung runcing `Stop Server`/`Start Server`, 4 quick pills chamfer, baris Services dengan tombol ber-ikon (`Open`/`Admin`/`Test`), dan bottom cyber dock dengan ikon kubus 3D & `</>`.
 
+- [x] **3.7 Multi-Framework via php-cgi (`v1.1.1`):** Akar masalah WordPress: workflow hanya membundel `libphp.so` (CLI), `libphpcgi.so` belum ikut → header/cookie/redirect hilang. Kini CI membundel php-cgi 8.3 (ext: intl, sodium, ftp, gd, pdo_sqlite, dll). Hasil uji harness Termux (php-cgi 8.3.37 asli): WordPress ✅ (login+dashboard), Laravel 13 ✅ (session/cookie), CodeIgniter 4 ✅, CakePHP 5 ✅, Symfony ✅, Slim ✅, Yii 2 ✅ (captcha `/contact` butuh GD+FreeType), Laminas ✅, Flight ✅, NuPHP starter ✅. Auto-detect badge: Symfony/Slim/CakePHP/Yii 2/Laminas/Flight.
+
 - [ ] **3.4 Studio ala VS Code (`feat/code-editor`):** Explorer (buat/rename/hapus), tab + highlighting Ace offline, cari se-project, panel `php nu`/`artisan`/`spark`, tombol Preview. *Kode selesai, belum di-build & diuji di HP.*
 
 - [ ] **3.5 Polesan UI Studio:**

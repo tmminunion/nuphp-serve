@@ -49,6 +49,17 @@ jobs:
           ls -lh app/src/main/jniLibs/arm64-v8a/libphp.so
           readelf -l app/src/main/jniLibs/arm64-v8a/libphp.so | grep -E "LOAD|Align" || true
 
+      - name: Bundle php-cgi 8.3 ARM64 (libphpcgi.so) - WordPress, Laravel, CI4, dll
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/phpcgi.tar.gz" \
+            "https://github.com/${{ github.repository }}/releases/download/php-cgi-8.3-arm64/php-8.3-cgi-linux-aarch64.tar.gz"
+          tar -xzf "$RUNNER_TEMP/phpcgi.tar.gz" -C "$RUNNER_TEMP" php-cgi
+          cp "$RUNNER_TEMP/php-cgi" app/src/main/jniLibs/arm64-v8a/libphpcgi.so
+          chmod 755 app/src/main/jniLibs/arm64-v8a/libphpcgi.so
+          file app/src/main/jniLibs/arm64-v8a/libphpcgi.so
+          ls -lh app/src/main/jniLibs/arm64-v8a/libphpcgi.so
+          readelf -l app/src/main/jniLibs/arm64-v8a/libphpcgi.so | grep -E "LOAD|Align" || true
+
       - name: Build Pre-Bundled NuPHP v3.1.3 Starter ZIP (with vendor/)
         run: |
           mkdir -p app/src/main/assets
