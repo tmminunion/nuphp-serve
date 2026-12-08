@@ -1,0 +1,57 @@
+name: Build Static PHP 8.3 CGI ARM64 (One-Time Release Asset)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-php-cgi-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+
+    steps:
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y curl git xz-utils bzip2 file binutils
+
+      - name: Download StaticPHP CLI (spc) for linux-aarch64
+        run: |
+          ver=$(curl -fsSL https://dl.static-php.dev/v3/spc-bin/LATEST_VERSION.txt || echo "nightly")
+          echo "Using spc version: $ver"
+          curl -fsSL -o spc "https://dl.static-php.dev/v3/spc-bin/${ver}/spc-linux-aarch64" || \
+            curl -fsSL -o spc "https://dl.static-php.dev/static-php-cli/spc-bin/nightly/spc-linux-aarch64"
+          chmod +x ./spc
+          ./spc --version
+
+      - name: Run spc doctor
+        run: ./spc doctor --auto-fix
+
+      - name: Download sources & Build static php-cgi 8.3 ARM64
+        env:
+          EXTS: "bcmath,calendar,ctype,curl,dom,exif,fileinfo,filter,gd,iconv,mbstring,mysqlnd,openssl,pdo,pdo_mysql,pdo_sqlite,phar,posix,session,simplexml,sockets,sqlite3,tokenizer,xml,xmlreader,xmlwriter,zip,zlib"
+        run: |
+          ./spc download --with-php=8.3 --for-extensions="$EXTS" --prefer-pre-built
+          ./spc build "$EXTS" --build-cgi
+          ls -lh buildroot/bin/php-cgi
+          file buildroot/bin/php-cgi
+          buildroot/bin/php-cgi -v
+          readelf -l buildroot/bin/php-cgi | grep -E "LOAD|Align" || true
+          tar -czf php-8.3-cgi-linux-aarch64.tar.gz -C buildroot/bin php-cgi
+          ls -lh php-8.3-cgi-linux-aarch64.tar.gz
+
+      - name: Publish to GitHub Release (php-cgi-8.3-arm64)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="php-cgi-8.3-arm64"
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" php-8.3-cgi-linux-aarch64.tar.gz --clobber -R "${{ github.repository }}"
+          else
+            gh release create "$TAG" php-8.3-cgi-linux-aarch64.tar.gz \
+              --title "Static PHP 8.3 CGI ARM64 (libphpcgi.so)" \
+              --notes "Statically linked PHP 8.3 CGI SAPI binary for Android ARM64 (WordPress, NuPHP, Laravel, CodeIgniter 4)." \
+              -R "${{ github.repository }}"
+          fi
